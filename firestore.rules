@@ -64,13 +64,11 @@ service cloud.firestore {
       allow write: if isMgr();
     }
 
-    // Bảng tin: ai cũng đăng được, chỉ quản lý ghim/bỏ ghim.
+    // Bảng tin: chỉ quản lý đăng, ghim và sửa; mọi người đọc và bình luận (bình luận nằm ở comments).
     match /posts/{id} {
       allow read: if isMember();
-      allow create: if isMember() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 1000
-        && ((request.resource.data.byMgr == false && request.resource.data.pinned == false) || isMgr());
-      allow update: if isMgr();
-      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em());
+      allow create: if isMgr() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
+      allow update, delete: if isMgr();
     }
 
     // Thông báo trong app

@@ -136,7 +136,7 @@ export async function signIn() {
 }
 export function signOut() { if (fb) fb.signOut(fb.auth); }
 
-// Người đầu tiên đăng nhập khi chưa có dữ liệu sẽ trở thành quản lý.
+// Người đầu tiên đăng nhập khi chưa có dữ liệu sẽ trở thành Admin.
 export async function setupFirst(myName) {
   const em = lower(store.auth.email);
   const { db, doc, setDoc, writeBatch } = fb;
@@ -144,7 +144,7 @@ export async function setupFirst(myName) {
   const b = writeBatch(db);
   DEFAULT_TEAMS.forEach(t => { const { id, ...x } = t; b.set(doc(db, 'teams', id), x); });
   b.set(doc(db, 'config', 'main'), DEFAULT_CFG);
-  b.set(doc(db, 'staff', 'u' + Date.now().toString(36)), { name: myName || store.auth.name || em, email: em, teamId: 'letan', position: 'Quản lý', order: 1, active: true, isManager: true });
+  b.set(doc(db, 'staff', 'u' + Date.now().toString(36)), { name: myName || store.auth.name || em, email: em, teamId: 'letan', position: 'Admin', order: 1, active: true, isManager: true });
   await b.commit();
   store.auth.state = 'loading'; changed();
   // tải lại trạng thái đăng nhập để vào app
@@ -208,7 +208,7 @@ export function syncAccess() {
 }
 
 /* ------------------------- thông báo ------------------------- */
-// to: id nhân viên, hoặc 'mgr' (tất cả quản lý), hoặc 'all'
+// to: id nhân viên, hoặc 'mgr' (tất cả Admin), hoặc 'all'
 export function notify(to, text, view) {
   if (!to) return;
   const n = { id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), to, text, view: view || '', createdAt: new Date().toISOString(), by: store.meId || '' };

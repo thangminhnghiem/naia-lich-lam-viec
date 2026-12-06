@@ -48,13 +48,13 @@ Toàn bộ làm trên trình duyệt, mất khoảng 15 phút.
 
 ## Bước 6. Đăng nhập lần đầu
 1. Mở trang app (địa chỉ GitHub Pages). Bấm **Đăng nhập bằng Google**.
-2. Người đăng nhập **đầu tiên** sẽ thấy màn hình **Thiết lập lần đầu** và trở thành quản lý. App tự tạo 6 team.
+2. Người đăng nhập **đầu tiên** sẽ thấy màn hình **Thiết lập lần đầu** và trở thành Admin. App tự tạo 6 team.
 3. Vào tab **Nhân sự**, thêm từng nhân viên kèm **Gmail** của họ. Chỉ những Gmail có trong danh sách mới vào được app.
-4. Muốn ai cũng là quản lý (được xếp lịch, duyệt đơn): sửa người đó và tick **Là quản lý**.
+4. Muốn ai cũng là Admin (được xếp lịch, duyệt đơn): sửa người đó và tick **Là Admin**.
 
 ## Gặp lỗi thường gặp
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Bấm đăng nhập báo `auth/unauthorized-domain` | Làm lại Bước 3, mục Authorized domains. |
-| Báo "Chưa có quyền vào app" | Quản lý chưa thêm Gmail đó vào tab Nhân sự, hoặc gõ sai email. |
+| Báo "Chưa có quyền vào app" | Admin chưa thêm Gmail đó vào tab Nhân sự, hoặc gõ sai email. |
 | Báo "Không đọc được dữ liệu" | Kiểm tra đã làm Bước 4 và Bước 5 chưa. |
