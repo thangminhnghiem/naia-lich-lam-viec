@@ -88,12 +88,12 @@ const visibleSwaps = () => D().swaps.filter(w => store.isMgr || w.a === store.me
 const isMine = o => (o.by && o.by === store.meId) || (store.mode === 'firebase' && !!o.byEmail && o.byEmail === lower(store.auth.email));
 const myName = () => (staffById(store.meId) || {}).name || 'Admin';
 const clip = (t, n = 80) => `“${t.slice(0, n)}${t.length > n ? '…' : ''}”`;
-// Ghi chú theo ngày (teamId rỗng = cả khách sạn)
+// Ghi chú theo ngày (teamId rỗng = tất cả)
 const notesFor = (ds, teamId) => D().notes.filter(n => n.date === ds && (!n.teamId || !teamId || n.teamId === teamId)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 const ICON_GC = `<svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12A1.5 1.5 0 0 1 19.5 5v10l-5 5.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5Z"/><path d="M14.5 20.5V16a1 1 0 0 1 1-1h4M8.5 8.5h7M8.5 12h4"/></svg>`;
 const ICON_PIN = `<svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5 3.5 3.5v1.5h-11V12L10 8.5Z"/><path d="M12 13.5v7"/></svg>`;
 const noteItem = n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div';
-  return `<${tag} class="gc" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ICON_GC}<div class="giua"><b>${esc(n.text)}</b><span>${t ? esc(t.name) : 'Cả khách sạn'}</span></div></${tag}>`; };
+  return `<${tag} class="gc" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ICON_GC}<div class="giua"><b>${esc(n.text)}</b><span>${t ? esc(t.name) : 'Tất cả'}</span></div></${tag}>`; };
 // @nhắc tên: "@Họ Tên" đúng như trong danh sách nhân sự
 const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = () => { const ns = [...new Set(D().staff.map(p => p.name).filter(Boolean))].sort((a, b) => b.length - a.length); return ns.length ? new RegExp('@(' + ns.map(reEsc).join('|') + ')', 'g') : null; };
@@ -281,7 +281,7 @@ function vThang() {
   h += `<div class="chu-thich"><span><i class="t-am"></i>Ca sáng</span><span><i class="t-pm"></i>Ca chiều</span><span><i class="t-nt"></i>Ca tối</span><span><i class="t-off"></i>Nghỉ tuần</span><span><i class="t-phep"></i>Nghỉ phép</span><span><i class="t-clash"></i>Trùng ca + nghỉ</span></div>`;
   const hols = Object.entries(HOL).filter(([k]) => k.startsWith(ym));
   const mn = D().notes.filter(n => n.date.startsWith(ym) && (!n.teamId || !UI.team || n.teamId === UI.team)).sort((a, b) => a.date.localeCompare(b.date));
-  if (mn.length) h += `<div class="dau-nhom" style="margin-top:4px"><h2>Ghi chú tháng</h2></div><div class="ds">${mn.map(n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div'; return `<${tag} class="dong" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ngayO(n.date)}<div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${t ? esc(t.name) : 'Cả khách sạn'}</span></div></${tag}>`; }).join('')}</div>`;
+  if (mn.length) h += `<div class="dau-nhom" style="margin-top:4px"><h2>Ghi chú tháng</h2></div><div class="ds">${mn.map(n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div'; return `<${tag} class="dong" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ngayO(n.date)}<div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${t ? esc(t.name) : 'Tất cả'}</span></div></${tag}>`; }).join('')}</div>`;
   if (hols.length) h += `<p class="ghi" style="margin:0 2px 8px"><b>Ngày lễ:</b> ${hols.map(([k, v]) => `${Number(k.slice(8))}/${Number(k.slice(5, 7))} ${esc(v)}`).join(' · ')}</p>`;
   h += `<div class="hang-nut">${store.isMgr ? '<button class="nut-phu" data-a="repeat">Lặp tuần cuối tháng trước</button><button class="nut-phu" data-a="announce">Báo mọi người: lịch đã xong</button><button class="nut-phu" data-addnote="">+ Ghi chú ngày</button>' : ''}<button class="nut-phu" data-a="copyall">Gửi lịch qua Zalo</button></div>`;
   return h;
@@ -491,7 +491,7 @@ function sheetNote(id, ds) {
   const n = D().notes.find(x => x.id === id);
   openSheet(n ? 'Sửa ghi chú' : 'Ghi chú ngày', `<form id="noteForm" class="form" data-id="${esc(n ? n.id : '')}">
 <label class="truong">Ngày<input type="date" id="gDate" required value="${esc(n ? n.date : ds || UI.day)}"></label>
-<label class="truong">Dành cho<select id="gTeam"><option value="">Cả khách sạn</option>${teams().map(t => `<option value="${esc(t.id)}" ${(n ? n.teamId : UI.team) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+<label class="truong">Dành cho<select id="gTeam"><option value="">Tất cả các team</option>${teams().map(t => `<option value="${esc(t.id)}" ${(n ? n.teamId : UI.team) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
 <label class="truong">Nội dung<textarea id="gText" required maxlength="200" placeholder="Ví dụ: Đoàn khách 20 người check-in 14:00">${esc(n ? n.text : '')}</textarea></label>
 <label class="chk"><input type="checkbox" id="gNotify" ${n ? '' : 'checked'}> Báo cho những người liên quan</label>
 <button class="nut-chinh ca-dong" type="submit">Lưu ghi chú</button>
