@@ -428,3 +428,12 @@ button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { bac
 /* Chặn trình duyệt điện thoại tự phóng to khi bấm nhanh hai lần (bàn phím PIN, nút bấm) */
 html, body, button, a, input, select, textarea, label, td.c, .dong { touch-action: manipulation; }
 .ban-phim, .ban-phim button { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* ---------- Cảm giác như app thật: không nảy/kéo trang, không lệch ngang, không bôi đen nút ---------- */
+html, body { overscroll-behavior: none; overflow-x: clip; max-width: 100%; }
+body { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.bang, .dai-ngay, .ke-ngang, .co-ve { overscroll-behavior-x: contain; }
+.sheet { overscroll-behavior: contain; }
+button, a, .thanh-duoi, .dau, .chip, .dong, .ngay-o, .avt, .nhan, .ca, td.c, th, .ban-phim, .phan-doan, img, svg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+img { -webkit-user-drag: none; }
+@media (display-mode: standalone) { body { -webkit-user-select: none; user-select: none; } input, textarea, .bl-chu, .bai-chu, #cpyTxt { -webkit-user-select: text; user-select: text; } }
