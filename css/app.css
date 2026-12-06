@@ -377,3 +377,6 @@ button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { bac
 .xoa-kh { flex: none; width: 44px; height: 48px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--gap) 40%, transparent); background: color-mix(in srgb, var(--gap) 6%, var(--nen)); color: var(--gap); font-size: 22px; line-height: 1; }
 .xoa-kh[hidden] { display: block; visibility: hidden; }
 .chu-thich i.t-clash { box-shadow: inset 0 0 0 2px var(--gap); background: color-mix(in srgb, var(--phep) 35%, transparent); }
+.g td.c { font-size: 13px; letter-spacing: -.2px; }
+.kg { display: block; white-space: nowrap; }
+.ca.gay .kg { display: block; }

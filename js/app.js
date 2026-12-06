@@ -36,7 +36,7 @@ const shiftShort = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `${shortT
 const shiftLong = s => s === OFF ? 'Nghỉ tuần' : parseShifts(s).map(p => `${p.a} – ${p.b}`).join(' và ');
 const isSplit = s => parseShifts(s).length > 1;
 // Ô nhỏ (lịch tháng): mỗi khoảng giờ một dòng
-const shiftCell = s => isSplit(s) ? parseShifts(s).map(p => `${shortT(p.a)}-${shortT(p.b)}`).join('<br>') : esc(shiftShort(s)).replace('–', '<br>');
+const shiftCell = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `<span class="kg">${shortT(p.a)}-${shortT(p.b)}</span>`).join('');
 const tone = s => s === OFF ? 'off' : parseShifts(s).length ? 'lam' : 'none'; // một màu cho ngày đi làm
 const isWork = s => !!s && s !== OFF;
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
