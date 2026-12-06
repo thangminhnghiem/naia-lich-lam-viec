@@ -234,7 +234,7 @@ function vNgay() {
     for (const p of [...ppl].sort((a, b) => key(a).localeCompare(key(b)))) {
       const c = codeOn(p.id, ds), lv = lm[p.id] && lm[p.id][ds];
       const tag = store.isMgr ? 'button' : 'div';
-      h += `<${tag} class="dong" ${store.isMgr ? `data-edit-cell="${esc(p.id)}|${ds}"` : ''}>${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${caPill(c, lv)}</div></${tag}>`;
+      h += `<${tag} class="dong" ${store.isMgr ? `data-edit-cell="${esc(p.id)}|${ds}"` : ''}>${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${caPill(c, lv)}</div>${store.isMgr ? '<span class="mui">›</span>' : ''}</${tag}>`;
     }
     h += `</div>`;
   }

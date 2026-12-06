@@ -335,3 +335,29 @@ input[type=time], input[type=date] { -webkit-appearance: none; appearance: none;
 .goi-y span small { font-size: 12.5px; color: var(--mo); }
 #postForm .goi-y { bottom: auto; top: calc(100% + 6px); }
 #postForm .co-nhac textarea { min-height: 130px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--the); color: var(--chu); font-size: 17px; resize: vertical; }
+
+/* ---------- Nút bấm dễ nhận biết (viền + nền sáng + bóng nhẹ, nhấn thì lún xuống) ---------- */
+.nut-chinh { box-shadow: 0 2px 6px color-mix(in srgb, var(--chinh) 35%, transparent); }
+.nut-phu { background: color-mix(in srgb, var(--chinh) 7%, var(--nen)); border: 1.5px solid color-mix(in srgb, var(--chinh) 40%, transparent); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.nut-phu.do { background: color-mix(in srgb, var(--gap) 6%, var(--nen)); border-color: color-mix(in srgb, var(--gap) 40%, transparent); }
+.nut-phu.nut-xanh { background: var(--chinh); border-color: var(--chinh); color: var(--chu-tren-chinh); box-shadow: 0 2px 6px color-mix(in srgb, var(--chinh) 35%, transparent); }
+.chip { border: 1.5px solid var(--vien); background: var(--nen); }
+.chip.chon { border-color: var(--chu); }
+.co-ve .chip.chon { border-color: var(--chu); }
+.thang-bar button { background: var(--chinh-nhat); border: 1.5px solid color-mix(in srgb, var(--chinh) 35%, transparent); }
+.dau-nhom .xem { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 12px; border-radius: 999px; background: var(--chinh-nhat); font-weight: 600; font-size: 14px; }
+.dau-nhom .xem::after { content: "›"; margin-left: 4px; font-size: 17px; line-height: 1; }
+.bl-xoa { color: var(--gap); font-weight: 600; padding: 6px 0 0; }
+.them-gc { background: color-mix(in srgb, var(--chinh) 5%, var(--nen)); border-color: color-mix(in srgb, var(--chinh) 45%, transparent); }
+.sheet-dau .xong { border: 1.5px solid color-mix(in srgb, var(--chinh) 35%, transparent); }
+button.dong .mui, a.dong .mui { color: var(--chinh); font-weight: 600; }
+.nut-chinh, .nut-phu, .chip, .thang-bar button, .dau-nhom .xem, .them-gc, .nut-tron, .sheet-dau .xong, .phan-doan button { transition: transform .12s, filter .12s; }
+.nut-chinh:active, .nut-phu:active, .chip:active, .thang-bar button:active, .dau-nhom .xem:active, .them-gc:active, .nut-tron:active, .sheet-dau .xong:active { transform: scale(.96); filter: brightness(.93); }
+button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { background: var(--xam-nhat); }
+@media (prefers-color-scheme: dark) {
+  .nut-phu { background: color-mix(in srgb, var(--chinh) 12%, #2c2c2e); box-shadow: none; }
+  .nut-phu.do { background: color-mix(in srgb, var(--gap) 12%, #2c2c2e); }
+  .chip { background: #2c2c2e; }
+  .chip.chon { background: var(--chu); }
+  .nut-chinh, .nut-phu.nut-xanh { box-shadow: none; }
+}
