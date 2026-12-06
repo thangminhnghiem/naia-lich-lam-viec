@@ -276,8 +276,8 @@ ${l.reason ? `<div class="dong-phu">“${esc(l.reason)}”</div>` : ''}${bal}
 ${low.length ? `<div class="dong-phu do">Nếu duyệt, ${esc(t.name)} thiếu người: ${esc(low.join(', '))}</div>` : ''}
 ${l.status === 'cho' && clash ? `<div class="dong-phu do">Đang có ${clash} ca đã xếp trong những ngày này</div>` : ''}
 ${l.status === 'cho' && same.length ? `<div class="dong-phu">Cùng team cũng nghỉ: ${esc([...new Set(same)].join(', '))}</div>` : ''}
-${l.note ? `<div class="dong-phu">Quản lý: ${esc(l.note)}</div>` : ''}
-<div class="hang-nut">${store.isMgr && l.status === 'cho' ? `<button class="nut-phu nut-xanh" data-ok="${esc(l.id)}">Duyệt</button><button class="nut-phu do" data-no="${esc(l.id)}">Từ chối</button>` : ''}${store.isMgr && l.status !== 'cho' ? `<button class="nut-phu nho" data-back="${esc(l.id)}">Đưa về chờ duyệt</button>` : ''}${store.isMgr || l.status === 'cho' ? `<button class="nut-phu nho do" data-dellv="${esc(l.id)}">${store.isMgr ? 'Xoá' : 'Huỷ đơn'}</button>` : ''}</div></div>`;
+${l.note ? `<div class="dong-phu ${l.status === 'tuchoi' ? 'do' : ''}">${l.status === 'tuchoi' ? 'Lý do từ chối' : 'Quản lý'}: ${esc(l.note)}</div>` : ''}
+<div class="hang-nut">${cmtBtn('leaves', l.id)}${store.isMgr && l.status === 'cho' ? `<button class="nut-phu nut-xanh" data-ok="${esc(l.id)}">Duyệt</button><button class="nut-phu do" data-no="${esc(l.id)}">Từ chối</button>` : ''}${store.isMgr && l.status !== 'cho' ? `<button class="nut-phu nho" data-back="${esc(l.id)}">Đưa về chờ duyệt</button>` : ''}${store.isMgr || l.status === 'cho' ? `<button class="nut-phu nho do" data-dellv="${esc(l.id)}">${store.isMgr ? 'Xoá' : 'Huỷ đơn'}</button>` : ''}</div></div>`;
   }
   return h;
 }
@@ -297,7 +297,8 @@ function vDoiCa() {
     h += `<div class="don"><div class="tren">${avt(staffById(w.a))}<div class="giua"><b>${esc(nameOf(w.a))} ⇄ ${esc(nameOf(w.b))}</b><span>${esc(fmtD(w.da))}${w.db !== w.da ? ' và ' + esc(fmtD(w.db)) : ''}</span></div><span class="nhan n-${esc(w.status)}">${esc(ST[w.status] || w.status)}</span></div>
 ${w.status === 'cho' ? swapLines(w).map(x => `<div class="dong-phu">${esc(x)}</div>`).join('') : ''}
 ${w.reason ? `<div class="dong-phu">“${esc(w.reason)}”</div>` : ''}
-<div class="hang-nut">${store.isMgr && w.status === 'cho' ? `<button class="nut-phu nut-xanh" data-swok="${esc(w.id)}">Xác nhận đổi</button><button class="nut-phu do" data-swno="${esc(w.id)}">Từ chối</button>` : ''}${store.isMgr || w.status === 'cho' ? `<button class="nut-phu nho do" data-swdel="${esc(w.id)}">${store.isMgr ? 'Xoá' : 'Huỷ'}</button>` : ''}</div></div>`;
+${w.note ? `<div class="dong-phu ${w.status === 'tuchoi' ? 'do' : ''}">${w.status === 'tuchoi' ? 'Lý do từ chối' : 'Quản lý'}: ${esc(w.note)}</div>` : ''}
+<div class="hang-nut">${cmtBtn('swaps', w.id)}${store.isMgr && w.status === 'cho' ? `<button class="nut-phu nut-xanh" data-swok="${esc(w.id)}">Xác nhận đổi</button><button class="nut-phu do" data-swno="${esc(w.id)}">Từ chối</button>` : ''}${store.isMgr || w.status === 'cho' ? `<button class="nut-phu nho do" data-swdel="${esc(w.id)}">${store.isMgr ? 'Xoá' : 'Huỷ'}</button>` : ''}</div></div>`;
   }
   return h;
 }
@@ -446,6 +447,48 @@ function sheetAccount() {
   openSheet('Tài khoản', b);
 }
 
+/* ======================= từ chối + bình luận ======================= */
+const cmtsOf = (col, id) => D().comments.filter(c => c.target === `${col}/${id}`).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+const cmtBtn = (col, id) => { const n = cmtsOf(col, id).length; return `<button class="nut-phu nho" data-cmt="${col}|${esc(id)}"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5Z"/></svg>${n ? `Bình luận (${n})` : 'Bình luận'}</button>`; };
+function sheetReject(col, id) {
+  const x = D()[col].find(o => o.id === id); if (!x) return;
+  const what = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : `yêu cầu đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)}`;
+  openSheet('Từ chối', `<form id="rjForm" class="form" data-col="${col}" data-id="${esc(id)}">
+<p class="ghi" style="font-size:15px">Từ chối ${esc(what)}. Người gửi sẽ nhận thông báo kèm lý do.</p>
+<label class="truong">Lý do từ chối (bắt buộc)<textarea id="rjWhy" required minlength="3" maxlength="300" placeholder="Ví dụ: Ngày này đã có 2 người Lễ Tân nghỉ, em chọn ngày khác nhé"></textarea></label>
+<button class="nut-chinh ca-dong" type="submit" style="background:var(--gap)">Từ chối</button></form>`);
+}
+let cmtOpen = null;
+function cmtListHtml(col, id) {
+  const list = cmtsOf(col, id);
+  if (!list.length) return `<p class="trong">Chưa có bình luận. Hãy hỏi hoặc trao đổi về đơn này tại đây.</p>`;
+  return list.map(c => { const p = staffById(c.by); const mine = (c.by && c.by === store.meId) || (store.mode === 'firebase' && c.byEmail === lower(store.auth.email));
+    return `<div class="bl ${mine ? 'cua-toi' : ''}">${avt(p)}<div class="bl-giua"><div class="bl-ten"><b>${esc(p ? p.name : 'Quản lý')}</b>${c.byMgr ? ' <span class="nhan n-ql">Quản lý</span>' : ''} <span>${esc(ago(c.createdAt))}</span></div><div class="bl-chu">${esc(c.text)}</div>${mine || store.isMgr ? `<button class="bl-xoa" data-cmdel="${esc(c.id)}">Xoá</button>` : ''}</div></div>`; }).join('');
+}
+function sheetComments(col, id) {
+  const x = D()[col].find(o => o.id === id); if (!x) return;
+  cmtOpen = { col, id };
+  const title = col === 'leaves' ? `Đơn nghỉ · ${nameOf(x.staffId)}` : `Đổi ca · ${nameOf(x.a)} ⇄ ${nameOf(x.b)}`;
+  const sub = col === 'leaves' ? `${range(x)} · ${x.type} · ${ST[x.status]}` : `${fmtDs(x.da)}${x.db !== x.da ? ' và ' + fmtDs(x.db) : ''} · ${ST[x.status]}`;
+  openSheet(title, `<p class="ghi" style="margin:-6px 0 12px">${esc(sub)}</p><div id="cmList">${cmtListHtml(col, id)}</div>
+<form id="cmForm" class="cm-form" data-col="${col}" data-id="${esc(id)}"><textarea id="cmText" rows="1" maxlength="500" placeholder="Viết bình luận…" aria-label="Bình luận"></textarea><button class="nut-chinh" type="submit" aria-label="Gửi"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button></form>`);
+  const l = $('#cmList'); l.scrollTop = l.scrollHeight;
+}
+$('#sheet').addEventListener('close', () => { cmtOpen = null; });
+function refreshComments() { if (!cmtOpen || !$('#cmList')) return; $('#cmList').innerHTML = cmtListHtml(cmtOpen.col, cmtOpen.id); const s = $('#sheet'); s.scrollTop = s.scrollHeight; }
+function notifyComment(col, id, text) {
+  const x = D()[col].find(o => o.id === id); if (!x) return;
+  const me = staffById(store.meId), who = me ? me.name : 'Quản lý';
+  const owners = col === 'leaves' ? [x.staffId] : [x.a, x.b];
+  const others = cmtsOf(col, id).map(c => c.by).filter(Boolean);
+  const to = [...new Set([...owners, ...others])].filter(t => t && t !== store.meId);
+  const about = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : `đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)}`;
+  const msg = `${who} bình luận ở ${about}: “${text.slice(0, 80)}${text.length > 80 ? '…' : ''}”`;
+  const view = col === 'leaves' ? 'nghi' : 'doica';
+  to.forEach(t => notify(t, msg, view));
+  if (!store.isMgr) notify('mgr', msg, view);
+}
+
 /* ======================= văn bản gửi Zalo ======================= */
 function textFor(p) {
   const ym = UI.month, n = dim(ym), r = (D().sched[ym] || {})[p.id] || {}, lm = leaveMap()[p.id] || {};
@@ -521,11 +564,13 @@ document.addEventListener('click', async e => {
   if (ds.lvtab) { UI.lvTab = ds.lvtab; render(); return; }
   const L = id => D().leaves.find(x => x.id === id), W = id => D().swaps.find(x => x.id === id);
   if (ds.ok) { const l = L(ds.ok); if (!l) return; put('leaves', { ...l, status: 'duyet', decidedAt: new Date().toISOString() }); notify(l.staffId, `Đơn nghỉ ${range(l)} của bạn đã được duyệt.`, 'nghi'); toast('Đã duyệt'); return; }
-  if (ds.no) { const l = L(ds.no); if (!l) return; const note = await ask('Lý do từ chối (không bắt buộc):', true); if (note === null) return; put('leaves', { ...l, status: 'tuchoi', note, decidedAt: new Date().toISOString() }); notify(l.staffId, `Đơn nghỉ ${range(l)} của bạn bị từ chối${note ? ': ' + note : '.'}`, 'nghi'); toast('Đã từ chối'); return; }
+  if (ds.no) { sheetReject('leaves', ds.no); return; }
   if (ds.back) { const l = L(ds.back); if (l) put('leaves', { ...l, status: 'cho' }); return; }
   if (ds.dellv) { if (await ask(store.isMgr ? 'Xoá đơn này?' : 'Huỷ đơn xin nghỉ này?')) del('leaves', ds.dellv); return; }
   if (ds.swok) { const w = W(ds.swok); if (!w) return; try { await applySwap(w); } catch (x) { toast('Không đọc được lịch để đổi, thử lại'); return; } put('swaps', { ...w, status: 'duyet', decidedAt: new Date().toISOString() }); const m = `Đổi ca ${nameOf(w.a)} ⇄ ${nameOf(w.b)} (${fmtDs(w.da)}${w.db !== w.da ? ', ' + fmtDs(w.db) : ''}) đã được xác nhận. Lịch đã cập nhật.`; notify(w.a, m, 'toi'); notify(w.b, m, 'toi'); toast('Đã đổi ca trên lịch'); return; }
-  if (ds.swno) { const w = W(ds.swno); if (!w) return; put('swaps', { ...w, status: 'tuchoi', decidedAt: new Date().toISOString() }); notify(w.a, `Yêu cầu đổi ca với ${nameOf(w.b)} ngày ${fmtDs(w.da)} bị từ chối.`, 'doica'); return; }
+  if (ds.swno) { sheetReject('swaps', ds.swno); return; }
+  if (ds.cmt) { const [col, id] = ds.cmt.split('|'); sheetComments(col, id); return; }
+  if (ds.cmdel) { if (await ask('Xoá bình luận này?')) { del('comments', ds.cmdel); refreshComments(); } return; }
   if (ds.swdel) { if (await ask('Xoá yêu cầu đổi ca này? Lịch đã đổi sẽ không tự đổi lại.')) del('swaps', ds.swdel); return; }
   if (ds.edit) { sheetStaff(ds.edit); return; }
   if (ds.toggle) { const p = staffById(ds.toggle); if (p) { closeSheet(); put('staff', { ...p, active: p.active === false }); syncAccess(); } return; }
@@ -535,6 +580,7 @@ document.addEventListener('click', async e => {
   if (ds.tup) { moveUp('teams', D().teams, ds.tup); return; }
   if (ds.tdel) { const tm = teamOf(ds.tdel), n = D().staff.filter(p => p.teamId === ds.tdel).length; if (n) { toast(`Team còn ${n} người, chuyển họ sang team khác trước`); return; } if (tm && await ask(`Xoá team ${tm.name}?`)) { closeSheet(); del('teams', tm.id); } return; }
 });
+document.addEventListener('keydown', e => { if (e.target.id === 'cmText' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#cmForm').requestSubmit(); return; } });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('td.c')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('change', e => {
   const id = e.target.id;
@@ -547,6 +593,21 @@ document.addEventListener('change', e => {
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, id = f.id;
   if (id === 'setupForm') { try { await setupFirst($('#setupName').value.trim()); } catch (x) { toast('Thiết lập không thành công: ' + (x.code || x.message)); } return; }
+  if (id === 'rjForm') {
+    const note = $('#rjWhy').value.trim(); if (note.length < 3) { toast('Hãy ghi lý do từ chối'); return; }
+    const col = f.dataset.col, x = D()[col].find(o => o.id === f.dataset.id); if (!x) { closeSheet(); return; }
+    closeSheet(); put(col, { ...x, status: 'tuchoi', note, decidedAt: new Date().toISOString() });
+    if (col === 'leaves') notify(x.staffId, `Đơn nghỉ ${range(x)} của bạn bị từ chối. Lý do: ${note}`, 'nghi');
+    else { const m = `Yêu cầu đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)} (${fmtDs(x.da)}) bị từ chối. Lý do: ${note}`; notify(x.a, m, 'doica'); notify(x.b, m, 'doica'); }
+    toast('Đã từ chối và báo cho người gửi'); return;
+  }
+  if (id === 'cmForm') {
+    const text = $('#cmText').value.trim(); if (!text) return;
+    const col = f.dataset.col, tid = f.dataset.id;
+    put('comments', { id: uid('c'), target: `${col}/${tid}`, by: store.meId || '', byEmail: lower(store.auth.email), byMgr: store.isMgr, text: text.slice(0, 500), createdAt: new Date().toISOString() });
+    notifyComment(col, tid, text);
+    $('#cmText').value = ''; refreshComments(); return;
+  }
   if (id === 'cellForm') {
     const a = normTime($('#cellA').value), b = normTime($('#cellB').value);
     if (!a || !b) { toast('Chọn giờ bắt đầu và kết thúc'); return; } if (a === b) { toast('Giờ bắt đầu và kết thúc phải khác nhau'); return; }
@@ -598,5 +659,5 @@ window.addEventListener('hashchange', () => { closeSheet(); render(); window.scr
 window.addEventListener('scroll', () => document.body.classList.toggle('da-cuon', window.scrollY > 30), { passive: true });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-init(() => { render(); pushNew(); });
+init(() => { render(); pushNew(); if (cmtOpen) refreshComments(); });
 watchMonth(UI.month);

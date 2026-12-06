@@ -49,6 +49,14 @@ service cloud.firestore {
       allow delete: if isMgr() || (isMember() && resource.data.byEmail == em() && resource.data.status == 'cho');
     }
 
+    // Bình luận dưới đơn nghỉ / đổi ca: ai trong app cũng viết được, chỉ người viết hoặc quản lý xoá.
+    match /comments/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+      allow update: if false;
+      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em());
+    }
+
     // Thông báo trong app
     match /notifs/{id} {
       allow read, create: if isMember();

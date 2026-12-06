@@ -281,3 +281,20 @@ input[type=time], input[type=date] { -webkit-appearance: none; appearance: none;
   .dau { padding-left: max(16px, calc((100vw - 760px) / 2)); padding-right: max(16px, calc((100vw - 760px) / 2)); }
   .luoi-so { grid-template-columns: repeat(4, minmax(0,1fr)); }
 }
+
+/* ---------- Bình luận (06/12) ---------- */
+.bl { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+.bl .avt { width: 32px; height: 32px; font-size: 12px; }
+.bl-giua { flex: 1; min-width: 0; background: var(--the); border-radius: 4px 16px 16px 16px; padding: 8px 12px 9px; }
+.bl.cua-toi { flex-direction: row-reverse; }
+.bl.cua-toi .bl-giua { background: var(--chinh-nhat); border-radius: 16px 4px 16px 16px; }
+.bl-ten { font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.bl-ten b { font-weight: 650; }
+.bl-ten > span:last-child { color: var(--mo); font-size: 12px; }
+.bl-ten .nhan { font-size: 11px; padding: 1px 6px; }
+.bl-chu { font-size: 15.5px; margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bl-xoa { border: 0; background: none; color: var(--mo); font-size: 12.5px; padding: 4px 0 0; }
+.cm-form { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: flex-end; padding: 10px 0 4px; background: var(--nen); }
+.cm-form textarea { flex: 1; min-height: 44px; max-height: 140px; resize: none; border: 0; border-radius: 22px; padding: 11px 16px; background: var(--the); color: var(--chu); font-size: 16px; field-sizing: content; }
+.cm-form .nut-chinh { width: 44px; min-height: 44px; height: 44px; padding: 0; border-radius: 50%; flex: none; }
+.cm-form .nut-chinh svg.ve { stroke-width: 2.2; }
