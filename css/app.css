@@ -424,3 +424,7 @@ button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { bac
 .pin-tt { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding-bottom: 4px; }
 .pin-tt span { font-size: 14px; color: var(--mo); }
 .pin-tt b { font-size: 16px; }
+
+/* Chặn trình duyệt điện thoại tự phóng to khi bấm nhanh hai lần (bàn phím PIN, nút bấm) */
+html, body, button, a, input, select, textarea, label, td.c, .dong { touch-action: manipulation; }
+.ban-phim, .ban-phim button { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
