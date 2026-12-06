@@ -26,13 +26,18 @@ const LTYPE = ['Nghỉ phép năm', 'Nghỉ ốm', 'Việc riêng', 'Nghỉ khô
 const ST = { cho: 'Chờ duyệt', duyet: 'Đã duyệt', tuchoi: 'Từ chối' };
 const OFF = 'OFF';
 
-/* Ca làm = "HH:MM-HH:MM" hoặc "OFF" (nghỉ tuần) */
+/* Ca làm = "HH:MM-HH:MM", ca gãy nối bằng "+" ("08:00-12:00+17:00-21:00"), hoặc "OFF" (nghỉ tuần) */
+const addMin = (t, m) => { const [h, mi] = t.split(':').map(Number); const x = (h * 60 + mi + m) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };
 const normTime = t => { const m = String(t || '').trim().match(/^(\d{1,2})(?:[:h.](\d{1,2}))?$/); if (!m) return null; const h = +m[1], mi = +(m[2] || 0); if (h > 23 || mi > 59) return null; return `${pad(h)}:${pad(mi)}`; };
-const parseShift = s => { if (!s || s === OFF) return null; const [a, b] = s.split('-'); return a && b ? { a, b } : null; };
+const parseShifts = s => (!s || s === OFF) ? [] : String(s).split('+').map(x => { const [a, b] = x.split('-'); return a && b ? { a, b } : null; }).filter(Boolean);
+const parseShift = s => parseShifts(s)[0] || null;
 const shortT = t => { const [h, m] = t.split(':'); return m === '00' ? String(+h) : `${+h}:${m}`; };
-const shiftShort = s => s === OFF ? 'Nghỉ' : (p => p ? `${shortT(p.a)}–${shortT(p.b)}` : '')(parseShift(s));
-const shiftLong = s => s === OFF ? 'Nghỉ tuần' : (p => p ? `${p.a} – ${p.b}` : '')(parseShift(s));
-const tone = s => { if (s === OFF) return 'off'; const p = parseShift(s); if (!p) return 'none'; const h = +p.a.slice(0, 2); return h < 11 ? 'am' : h < 17 ? 'pm' : 'nt'; };
+const shiftShort = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `${shortT(p.a)}–${shortT(p.b)}`).join(', ');
+const shiftLong = s => s === OFF ? 'Nghỉ tuần' : parseShifts(s).map(p => `${p.a} – ${p.b}`).join(' và ');
+const isSplit = s => parseShifts(s).length > 1;
+// Ô nhỏ (lịch tháng): mỗi khoảng giờ một dòng
+const shiftCell = s => isSplit(s) ? parseShifts(s).map(p => `${shortT(p.a)}-${shortT(p.b)}`).join('<br>') : esc(shiftShort(s)).replace('–', '<br>');
+const tone = s => s === OFF ? 'off' : parseShifts(s).length ? 'lam' : 'none'; // một màu cho ngày đi làm
 const isWork = s => !!s && s !== OFF;
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initials = n => { const w = String(n || '?').trim().split(/\s+/); return (w.length > 1 ? w[w.length - 2][0] + w[w.length - 1][0] : w[0].slice(0, 2)).toUpperCase(); };
@@ -197,7 +202,7 @@ function calFor(sid) {
   const first = (wdOf(ym, 1) + 6) % 7; for (let i = 0; i < first; i++) h += `<div class="d x"></div>`;
   for (let d = 1; d <= n; d++) {
     const ds = `${ym}-${pad(d)}`, c = r[d], lv = lm[ds];
-    const pill = lv ? `<span class="ca t-phep">Phép</span>` : c ? `<span class="ca t-${tone(c)}">${esc(shiftShort(c))}</span>` : '';
+    const pill = lv ? `<span class="ca t-phep">Phép</span>` : c ? `<span class="ca t-${tone(c)} ${isSplit(c) ? 'gay' : ''}">${isSplit(c) ? shiftCell(c) : esc(shiftShort(c))}</span>` : '';
     h += `<div class="d ${ds === todayS ? 'nay' : ''} ${HOL[ds] ? 'le' : ''}" title="${esc(HOL[ds] || '')}"><span class="n">${d}</span>${pill}</div>`;
   }
   return h + `</div>`;
@@ -265,8 +270,8 @@ function vThang() {
         const c = r[d] || '', ds = `${ym}-${pad(d)}`, lv = lm[p.id] && lm[p.id][ds];
         if (c || lv) any[d] = true; if (isWork(c)) { tot++; if (!lv) cover[d]++; }
         const cls = lv ? (isWork(c) ? 't-phep t-clash' : 't-phep') : 't-' + tone(c);
-        const txt = lv && !c ? 'Phép' : shiftShort(c);
-        body += `<td class="c ${cls} ${store.isMgr ? '' : 'ro'}" data-sid="${esc(p.id)}" data-d="${d}" title="${esc(lv ? lv.type : shiftLong(c))}" ${store.isMgr ? 'tabindex="0"' : ''}>${esc(txt).replace('–', '<br>')}</td>`;
+        const txt = lv && !c ? 'Phép' : shiftCell(c);
+        body += `<td class="c ${cls} ${store.isMgr ? '' : 'ro'}" data-sid="${esc(p.id)}" data-d="${d}" title="${esc(lv ? lv.type : shiftLong(c))}" ${store.isMgr ? 'tabindex="0"' : ''}>${txt}</td>`;
       }
       body += `<td class="tot">${tot}</td></tr>`;
     }
@@ -278,7 +283,7 @@ function vThang() {
   const sk = Object.keys(short);
   if (sk.length) h += `<p class="bao do"><b>Thiếu người</b><br>${sk.map(k => `${esc(k)}: ngày ${short[k].join(', ')}`).join('<br>')}</p>`;
   h += `<div class="bang"><table class="g">${head}<tbody>${body}</tbody></table></div>`;
-  h += `<div class="chu-thich"><span><i class="t-am"></i>Ca sáng</span><span><i class="t-pm"></i>Ca chiều</span><span><i class="t-nt"></i>Ca tối</span><span><i class="t-off"></i>Nghỉ tuần</span><span><i class="t-phep"></i>Nghỉ phép</span><span><i class="t-clash"></i>Trùng ca + nghỉ</span></div>`;
+  h += `<div class="chu-thich"><span><i class="t-lam"></i>Đi làm</span><span><i class="t-off"></i>Nghỉ tuần</span><span><i class="t-phep"></i>Nghỉ phép</span><span><i class="t-clash"></i>Trùng ca + nghỉ</span></div>`;
   const hols = Object.entries(HOL).filter(([k]) => k.startsWith(ym));
   const mn = D().notes.filter(n => n.date.startsWith(ym) && (!n.teamId || !UI.team || n.teamId === UI.team)).sort((a, b) => a.date.localeCompare(b.date));
   if (mn.length) h += `<div class="dau-nhom" style="margin-top:4px"><h2>Ghi chú tháng</h2></div><div class="ds">${mn.map(n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div'; return `<${tag} class="dong" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ngayO(n.date)}<div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${t ? esc(t.name) : 'Tất cả'}</span></div></${tag}>`; }).join('')}</div>`;
@@ -439,17 +444,27 @@ function sheetSwap() {
 function updSwapPrev() { const el = $('#wPrev'); if (!el) return; const w = { a: $('#wA').value, b: $('#wB').value, da: $('#wDa').value, db: $('#wDb').value }; if (!w.da || !w.db || w.a === w.b) { el.textContent = ''; return; } el.innerHTML = swapLines(w).map(esc).join('<br>'); }
 
 function sheetCell(sid, ds) {
-  const cur = codeOn(sid, ds), p = parseShift(cur), lv = (leaveMap()[sid] || {})[ds];
+  const cur = codeOn(sid, ds), ps = parseShifts(cur), lv = (leaveMap()[sid] || {})[ds];
   UI.cell = { sid, ds };
   const pre = D().cfg.presets || [];
   openSheet(`${nameOf(sid)} · ${WD[wdS(ds)]} ${fmtDs(ds)}`, `<form id="cellForm" class="form">
 ${lv ? `<p class="bao do">Người này đã được duyệt nghỉ ngày này (${esc(lv.type)}).</p>` : ''}
 <div class="mau-gio">${pre.map(s => `<button type="button" class="chip t-${tone(s)}" data-pre="${esc(s)}">${esc(shiftLong(s))}</button>`).join('')}</div>
-<div class="hai-cot"><label class="truong">Bắt đầu<input id="cellA" type="time" step="900" value="${p ? p.a : ''}"></label><label class="truong">Kết thúc<input id="cellB" type="time" step="900" value="${p ? p.b : ''}"></label></div>
+<div id="khoang">${(ps.length ? ps : [{ a: '', b: '' }]).map(khoangRow).join('')}</div>
+<button type="button" class="nut-phu" data-a="addRange" ${ps.length >= 3 ? 'hidden' : ''}>+ Thêm khoảng giờ (ca gãy)</button>
 <label class="chk"><input type="checkbox" id="cellWeek"> Áp dụng cho mọi ${WDL[wdS(ds)].toLowerCase()} trong tháng</label>
 <button class="nut-chinh ca-dong" type="submit">Lưu ca</button>
 <div class="hang-nut"><button type="button" class="nut-phu" data-a="cellOff">Nghỉ tuần</button><button type="button" class="nut-phu do" data-a="cellClear">Xoá ca</button></div></form>`);
 }
+function khoangRow(p, i) {
+  return `<div class="khoang-gio"><label class="truong">Từ<input type="time" step="900" class="kA" value="${esc(p.a)}"></label><span class="gach">–</span><label class="truong">Đến<input type="time" step="900" class="kB" value="${esc(p.b)}"></label><button type="button" class="xoa-kh" data-a="delRange" aria-label="Bỏ khoảng giờ này" ${i ? '' : 'hidden'}>×</button></div>`;
+}
+function setRanges(list) {
+  const box = $('#khoang'); if (!box) return;
+  box.innerHTML = (list.length ? list : [{ a: '', b: '' }]).map(khoangRow).join('');
+  const add = document.querySelector('[data-a="addRange"]'); if (add) add.hidden = box.children.length >= 3;
+}
+const readRanges = () => [...document.querySelectorAll('#khoang .khoang-gio')].map(r => ({ a: r.querySelector('.kA').value, b: r.querySelector('.kB').value }));
 function saveCell(code) {
   const { sid, ds } = UI.cell, ym = ymOf(ds), d = Number(ds.slice(8));
   const cells = JSON.parse(JSON.stringify(D().sched[ym] || {})), r = cells[sid] || (cells[sid] = {});
@@ -484,7 +499,7 @@ function sheetCfg() {
   openSheet('Cài đặt', `<form id="cfgForm" class="form">
 <label class="truong">Ngày phép năm mặc định<input id="cAnn" type="number" inputmode="numeric" min="0" max="60" value="${esc(D().cfg.annual)}"></label>
 <label class="truong">Mẫu giờ ca hay dùng<input id="cPre" value="${esc((D().cfg.presets || []).join(', '))}" placeholder="08:00-16:00, 14:00-22:00"></label>
-<p class="ghi">Cách nhau bằng dấu phẩy. Các mẫu này hiện thành nút bấm nhanh khi xếp ca.</p>
+<p class="ghi">Các mẫu cách nhau bằng dấu phẩy. Ca gãy nối bằng dấu +, ví dụ 08:00-12:00+17:00-21:00. Các mẫu này hiện thành nút bấm nhanh khi xếp ca.</p>
 <button class="nut-chinh ca-dong" type="submit">Lưu cài đặt</button></form>`);
 }
 function sheetNote(id, ds) {
@@ -624,6 +639,8 @@ document.addEventListener('click', async e => {
     case 'share': navigator.share({ text: $('#cpyTxt').value }).catch(() => {}); return;
     case 'perm': try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Đã bật thông báo' : 'Trình duyệt chưa cho phép thông báo'); } catch (x) { toast('Trình duyệt này chưa hỗ trợ'); } render(); return;
     case 'cellOff': saveCell(OFF); return;
+    case 'addRange': { const l = readRanges(); const last = l[l.length - 1] || {}; l.push({ a: last.b ? addMin(last.b, 240) : '', b: '' }); setRanges(l); const ins = document.querySelectorAll('#khoang .kA'); if (ins.length) ins[ins.length - 1].focus(); return; }
+    case 'delRange': { const row = t.closest('.khoang-gio'), all = [...document.querySelectorAll('#khoang .khoang-gio')]; const l = readRanges(); l.splice(all.indexOf(row), 1); setRanges(l); return; }
     case 'cellClear': saveCell(''); return;
   }
   if (ds.pick) { pickMention(t); return; }
@@ -633,7 +650,7 @@ document.addEventListener('click', async e => {
   if (ds.delnote) { if (await ask('Xoá ghi chú này?')) { closeSheet(); del('notes', ds.delnote); } return; }
   if (ds.pin) { const x = D().posts.find(o => o.id === ds.pin); if (x) { put('posts', { ...x, pinned: !x.pinned }); toast(x.pinned ? 'Đã bỏ ghim' : 'Đã ghim lên đầu'); } return; }
   if (ds.delpost) { if (await ask('Xoá bài này?')) { del('posts', ds.delpost); D().comments.filter(c => c.target === 'posts/' + ds.delpost).forEach(c => del('comments', c.id)); } return; }
-  if (ds.pre) { const p = parseShift(ds.pre); $('#cellA').value = p.a; $('#cellB').value = p.b; return; }
+  if (ds.pre) { setRanges(parseShifts(ds.pre)); return; }
   if ('mode' in ds) { UI.lichMode = ds.mode; try { localStorage.setItem('naia-lich-mode', ds.mode); } catch (x) {} render(); return; }
   if ('team' in ds) { UI.team = ds.team; render(); return; }
   if (ds.day) { UI.day = ds.day; render(); return; }
@@ -730,9 +747,12 @@ document.addEventListener('submit', async e => {
     if (view() !== 'tin') location.hash = '#tin'; toast('Đã đăng'); return;
   }
   if (id === 'cellForm') {
-    const a = normTime($('#cellA').value), b = normTime($('#cellB').value);
-    if (!a || !b) { toast('Chọn giờ bắt đầu và kết thúc'); return; } if (a === b) { toast('Giờ bắt đầu và kết thúc phải khác nhau'); return; }
-    saveCell(`${a}-${b}`); return;
+    const rs = readRanges().filter(r => r.a || r.b).map(r => ({ a: normTime(r.a), b: normTime(r.b) }));
+    if (!rs.length || rs.some(r => !r.a || !r.b)) { toast('Chọn đủ giờ bắt đầu và kết thúc'); return; }
+    if (rs.some(r => r.a === r.b)) { toast('Giờ bắt đầu và kết thúc phải khác nhau'); return; }
+    rs.sort((x, y) => x.a.localeCompare(y.a));
+    for (let i = 1; i < rs.length; i++) if (rs[i - 1].b > rs[i - 1].a && rs[i].a < rs[i - 1].b) { toast(`Hai khoảng giờ bị chồng nhau (${rs[i - 1].a}–${rs[i - 1].b} và ${rs[i].a}–${rs[i].b})`); return; }
+    saveCell(rs.map(r => `${r.a}-${r.b}`).join('+')); return;
   }
   if (id === 'lvForm') {
     let from = $('#lFrom').value, to = $('#lTo').value; if (!from || !to) return; if (to < from) [from, to] = [to, from];
@@ -770,7 +790,7 @@ document.addEventListener('submit', async e => {
     closeSheet(); put('teams', o); toast('Đã lưu team'); return;
   }
   if (id === 'cfgForm') {
-    const pre = $('#cPre').value.split(',').map(s => s.trim()).filter(Boolean).map(s => { const [a, b] = s.split('-'); const A = normTime(a), B = normTime(b); return A && B ? `${A}-${B}` : null; });
+    const pre = $('#cPre').value.split(',').map(s => s.trim()).filter(Boolean).map(s => { const parts = s.split('+').map(x => { const [a, b] = x.split('-'); const A = normTime(a), B = normTime(b); return A && B && A !== B ? `${A}-${B}` : null; }); return parts.includes(null) ? null : parts.join('+'); });
     if (pre.includes(null)) { toast('Mẫu giờ chưa đúng, ví dụ: 08:00-16:00'); return; }
     const ann = Math.max(0, Math.min(60, Number($('#cAnn').value) || 0));
     closeSheet(); setCfg({ annual: ann, presets: [...new Set(pre)].slice(0, 12) }); toast('Đã lưu cài đặt');

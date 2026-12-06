@@ -14,7 +14,7 @@ export const DEFAULT_TEAMS = [
   { id: 'letan', name: 'Lễ Tân', order: 5, minStaff: 2, color: '#0f7c80' },
   { id: 'hk', name: 'Housekeeping', order: 6, minStaff: 2, color: '#5c8a3a' }
 ];
-export const DEFAULT_CFG = { annual: 12, presets: ['06:00-14:00', '08:00-16:00', '09:00-17:00', '14:00-22:00', '22:00-06:00'] };
+export const DEFAULT_CFG = { annual: 12, presets: ['06:00-14:00', '08:00-16:00', '09:00-17:00', '14:00-22:00', '08:00-12:00+17:00-21:00'] };
 
 const DEMO_STAFF = [
   { id: 'd1', name: 'Lan', teamId: 'letan', position: 'Lễ tân', order: 1, active: true, isManager: true, email: '' },

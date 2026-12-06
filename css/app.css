@@ -361,3 +361,19 @@ button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { bac
   .chip.chon { background: var(--chu); }
   .nut-chinh, .nut-phu.nut-xanh { box-shadow: none; }
 }
+
+/* ---------- Một màu cho ngày đi làm + ca gãy ---------- */
+.t-lam { background: color-mix(in srgb, var(--chinh) 16%, transparent); color: color-mix(in srgb, var(--chinh) 80%, var(--chu)); }
+.chu-thich i { box-shadow: inset 0 0 0 1px var(--vien); }
+.chu-thich i.t-lam { background: color-mix(in srgb, var(--chinh) 35%, transparent); }
+.chu-thich i.t-phep { background: color-mix(in srgb, var(--phep) 35%, transparent); }
+.chu-thich i.t-off { background: color-mix(in srgb, var(--off) 40%, transparent); }
+.ca.gay { white-space: normal; line-height: 1.15; text-align: center; }
+.g td.c { line-height: 1.15; }
+#khoang { display: flex; flex-direction: column; gap: 10px; }
+.khoang-gio { display: flex; align-items: flex-end; gap: 8px; }
+.khoang-gio .truong { flex: 1; margin: 0; }
+.khoang-gio .gach { padding-bottom: 13px; color: var(--mo); font-weight: 600; }
+.xoa-kh { flex: none; width: 44px; height: 48px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--gap) 40%, transparent); background: color-mix(in srgb, var(--gap) 6%, var(--nen)); color: var(--gap); font-size: 22px; line-height: 1; }
+.xoa-kh[hidden] { display: block; visibility: hidden; }
+.chu-thich i.t-clash { box-shadow: inset 0 0 0 2px var(--gap); background: color-mix(in srgb, var(--phep) 35%, transparent); }
