@@ -169,7 +169,7 @@ const ngayO = ds => { const w = wdS(ds); return `<span class="ngay-o ${HOL[ds] ?
 /* ======================= Chọn tài khoản ======================= */
 function pickScreen() {
   const list = activeStaff();
-  let h = `<div class="chon-tk"><img class="logo-tk" src="icons/icon-192.png" alt=""><h2>Chọn tài khoản của bạn</h2><p class="ghi">Bấm vào tên mình. Máy này sẽ nhớ cho lần sau.</p>
+  let h = `<div class="chon-tk"><img class="logo-tk" src="icons/icon-192.png" alt=""><h2>Chọn tài khoản của bạn</h2><p class="ghi">Bấm vào tên mình rồi nhập mã PIN (mặc định 0000). Máy này sẽ nhớ cho lần sau.</p>
 <input id="timTen" class="o tim" type="search" placeholder="Tìm tên…" autocomplete="off" aria-label="Tìm tên">`;
   for (const t of [...teams(), { id: '__none', name: 'Khác' }]) {
     const ppl = list.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id); if (!ppl.length) continue;
@@ -177,7 +177,42 @@ function pickScreen() {
   }
   return h + `<p class="trong" id="khongThay" hidden>Không thấy tên. Nhờ Admin thêm bạn vào Nhân sự.</p></div>`;
 }
-function loginAs(p) { closeSheet(); seen = null; setDemoAs(p.id); location.hash = '#toi'; toast(`Xin chào ${p.name}!`); }
+/* Mã PIN 4 số: chưa đổi thì mặc định 0000; chỉ Admin đổi được (Nhân sự > bấm vào người). */
+const PIN_MACDINH = '0000';
+async function hashPin(id, pin) {
+  const data = new TextEncoder().encode(`naia-lich:${id}:${pin}`);
+  try { const buf = await crypto.subtle.digest('SHA-256', data); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { let h = 0; for (const c of data) h = (h * 31 + c) >>> 0; return 'x' + h.toString(16); }
+}
+const pinOk = async (p, pin) => p.pinHash ? (await hashPin(p.id, pin)) === p.pinHash : pin === PIN_MACDINH;
+let PIN = null; // { id, buf }
+function sheetPin(id) {
+  const p = staffById(id); if (!p) return;
+  PIN = { id, buf: '' };
+  openSheet(p.name, `<div class="pin">${avt(p)}<p class="pin-tieu">Nhập mã PIN 4 số</p><div class="pin-cham" id="pinCham">${'<i></i>'.repeat(4)}</div><p class="pin-loi" id="pinLoi"></p>
+<div class="ban-phim">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-so="${n}">${n}</button>`).join('')}<span></span><button type="button" data-so="0">0</button><button type="button" data-so="x" aria-label="Xoá">⌫</button></div>
+<p class="ghi" style="text-align:center">Quên mã? Nhờ Admin đặt lại.</p></div>`);
+}
+function updPin(err) {
+  if (!PIN || !$('#pinCham')) return;
+  document.querySelectorAll('#pinCham i').forEach((d, i) => d.classList.toggle('co', i < PIN.buf.length));
+  $('#pinLoi').textContent = err || '';
+  if (err) { const c = $('#pinCham'); c.classList.remove('rung'); void c.offsetWidth; c.classList.add('rung'); }
+}
+const LOCK = 'naia-pin-khoa';
+async function pinDigit(k) {
+  if (!PIN) return;
+  if (k === 'x') { PIN.buf = PIN.buf.slice(0, -1); updPin(); return; }
+  if (PIN.buf.length >= 4) return;
+  PIN.buf += k; updPin(); if (PIN.buf.length < 4) return;
+  const p = staffById(PIN.id); let lk = {}; try { lk = JSON.parse(localStorage.getItem(LOCK) || '{}'); } catch (e) {}
+  const m = lk[p.id] || { n: 0, until: 0 };
+  if (Date.now() < m.until) { PIN.buf = ''; updPin(`Sai nhiều lần. Thử lại sau ${Math.ceil((m.until - Date.now()) / 1000)} giây.`); return; }
+  if (await pinOk(p, PIN.buf)) { delete lk[p.id]; try { localStorage.setItem(LOCK, JSON.stringify(lk)); } catch (e) {} loginAs(p); return; }
+  m.n++; if (m.n >= 5) { m.until = Date.now() + 60000; m.n = 0; } lk[p.id] = m; try { localStorage.setItem(LOCK, JSON.stringify(lk)); } catch (e) {}
+  PIN.buf = ''; updPin('Sai mã PIN, thử lại.');
+}
+function loginAs(p) { PIN = null; closeSheet(); seen = null; setDemoAs(p.id); location.hash = '#toi'; toast(`Xin chào ${p.name}!`); }
 
 /* ======================= Của tôi ======================= */
 function vToi() {
@@ -498,6 +533,7 @@ function sheetStaff(id) {
 <label class="truong">Gmail đăng nhập<input id="sEmail" type="email" inputmode="email" autocapitalize="off" maxlength="100" value="${esc(ed ? ed.email || '' : '')}" placeholder="tenban@gmail.com"></label>
 <div class="hai-cot"><label class="truong">Điện thoại<input id="sPhone" type="tel" inputmode="tel" maxlength="20" value="${esc(ed ? ed.phone || '' : '')}"></label>
 <label class="truong">Ngày phép/năm<input id="sAnn" type="number" inputmode="numeric" min="0" max="60" value="${esc(ed && ed.annual != null ? ed.annual : '')}" placeholder="${esc(D().cfg.annual)}"></label></div>
+${ed ? `<div class="hai-cot"><label class="truong">Mã PIN mới (4 số)<input id="sPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="Để trống: giữ nguyên"></label><div class="pin-tt"><span>Hiện tại</span><b>${ed.pinHash ? 'Đã đổi' : 'Mặc định 0000'}</b>${ed.pinHash ? `<button type="button" class="nut-phu nho do" data-pinreset="${esc(ed.id)}">Về 0000</button>` : ''}</div></div>` : ''}
 <label class="chk"><input type="checkbox" id="sMgr" ${ed && ed.isManager ? 'checked' : ''}> Là Admin (xếp lịch, duyệt đơn)</label>
 <button class="nut-chinh ca-dong" type="submit">${ed ? 'Lưu' : 'Thêm'}</button>
 ${ed ? `<div class="hang-nut"><button type="button" class="nut-phu" data-toggle="${esc(ed.id)}">${ed.active === false ? 'Cho làm lại' : 'Ẩn (đã nghỉ việc)'}</button><button type="button" class="nut-phu" data-up="${esc(ed.id)}">Đưa lên trên</button><button type="button" class="nut-phu do" data-delst="${esc(ed.id)}">Xoá hẳn</button></div><p class="ghi">"Ẩn" giữ lịch cũ nhưng người đó không vào app được nữa.</p>` : ''}</form>`);
@@ -581,7 +617,7 @@ function sheetComments(col, id) {
 <form id="cmForm" class="cm-form" data-col="${col}" data-id="${esc(id)}">${nhacBox('cmText', 'rows="1" maxlength="500" placeholder="Viết bình luận… (@ để nhắc tên)" aria-label="Bình luận"')}<button class="nut-chinh" type="submit" aria-label="Gửi"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button></form>`);
   const l = $('#cmList'); l.scrollTop = l.scrollHeight;
 }
-$('#sheet').addEventListener('close', () => { cmtOpen = null; });
+$('#sheet').addEventListener('close', () => { cmtOpen = null; PIN = null; });
 function refreshComments() { if (!cmtOpen || !$('#cmList')) return; $('#cmList').innerHTML = cmtListHtml(cmtOpen.col, cmtOpen.id); const s = $('#sheet'); s.scrollTop = s.scrollHeight; }
 // Báo cho chủ đơn/bài, những người đã bình luận trước, và người được @nhắc tên (mỗi người một thông báo).
 function notifyComment(col, id, text) {
@@ -723,7 +759,9 @@ document.addEventListener('click', async e => {
     case 'cellClear': saveCell(''); return;
   }
   if (ds.pick) { pickMention(t); return; }
-  if (ds.acc) { const p = staffById(ds.acc); if (p) loginAs(p); return; }
+  if (ds.acc) { sheetPin(ds.acc); return; }
+  if (ds.so) { pinDigit(ds.so); return; }
+  if (ds.pinreset) { const p = staffById(ds.pinreset); if (p && await ask(`Đưa mã PIN của ${p.name} về mặc định 0000?`)) { const o = { ...p }; delete o.pinHash; closeSheet(); put('staff', o); toast('Mã PIN đã về 0000'); } return; }
   if (ds.go) { location.hash = '#' + ds.go; return; }
   if ('addnote' in ds) { sheetNote(null, ds.addnote || (UI.lichMode === 'thang' && ymOf(UI.day) !== UI.month ? `${UI.month}-01` : UI.day)); return; }
   if (ds.note) { sheetNote(ds.note); return; }
@@ -784,6 +822,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.target.matches('textarea[data-nhac]') && e.key === 'Escape') { const box = e.target.parentElement.querySelector('.goi-y'); if (box && !box.hidden) { e.preventDefault(); box.hidden = true; } }
 });
+document.addEventListener('keydown', e => { if (PIN && $('#sheet').open && /^[0-9]$|^Backspace$/.test(e.key) && !e.target.matches('input,textarea')) { e.preventDefault(); pinDigit(e.key === 'Backspace' ? 'x' : e.key); } });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('td.c')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('change', e => {
   const id = e.target.id;
@@ -863,8 +902,11 @@ document.addEventListener('submit', async e => {
     const an = $('#sAnn').value.trim();
     Object.assign(o, { name, teamId: $('#sTeam').value, position: $('#sPos').value.trim(), email, phone: $('#sPhone').value.trim(), isManager: $('#sMgr').checked });
     if (an === '') delete o.annual; else o.annual = Math.max(0, Math.min(60, Number(an) || 0));
+    const np = $('#sPin') ? $('#sPin').value.trim() : '';
+    if (np && !/^\d{4}$/.test(np)) { toast('Mã PIN phải đúng 4 chữ số'); return; }
+    if (np) { if (np === PIN_MACDINH) delete o.pinHash; else o.pinHash = await hashPin(o.id, np); }
     if (ed && ed.id === store.meId && ed.isManager && !o.isManager && !(await ask('Bạn đang bỏ quyền Admin của chính mình. Tiếp tục?'))) return;
-    closeSheet(); put('staff', o); syncAccess(); toast(ed ? 'Đã lưu' : 'Đã thêm ' + name); return;
+    closeSheet(); put('staff', o); syncAccess(); toast(ed ? (np ? `Đã lưu, mã PIN mới của ${name} là ${np}` : 'Đã lưu') : 'Đã thêm ' + name + ' (mã PIN 0000)'); return;
   }
   if (id === 'tmForm') {
     const name = $('#tName').value.trim(); if (!name) return; const et = teamOf(f.dataset.id);

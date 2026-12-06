@@ -407,3 +407,20 @@ button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { bac
 .chon-tk h2 { font-size: 24px; margin: 0 0 4px; }
 .chon-tk .tim { width: 100%; min-height: 46px; margin: 12px 0 4px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--the); font-size: 17px; }
 .nhom-tk .ds { margin-bottom: 6px; }
+/* bàn phím mã PIN */
+.pin { display: flex; flex-direction: column; align-items: center; padding: 4px 0 8px; }
+.pin .avt { width: 56px; height: 56px; font-size: 20px; }
+.pin-tieu { font-size: 17px; font-weight: 600; margin: 12px 0 10px; }
+.pin-cham { display: flex; gap: 18px; }
+.pin-cham i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--chinh); }
+.pin-cham i.co { background: var(--chinh); }
+.pin-cham.rung { animation: rung .35s; }
+@keyframes rung { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.pin-loi { min-height: 20px; color: var(--gap); font-size: 14px; font-weight: 600; margin: 10px 0 6px; }
+.ban-phim { display: grid; grid-template-columns: repeat(3, 76px); gap: 14px 22px; margin-bottom: 14px; }
+.ban-phim button { width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid var(--vien); background: var(--the); font-size: 30px; font-weight: 500; font-family: var(--so); color: var(--chu); }
+.ban-phim button:active { background: var(--chinh); color: var(--chu-tren-chinh); transform: scale(.95); }
+.ban-phim button[data-so="x"] { border: 0; background: none; font-size: 24px; }
+.pin-tt { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding-bottom: 4px; }
+.pin-tt span { font-size: 14px; color: var(--mo); }
+.pin-tt b { font-size: 16px; }
