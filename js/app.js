@@ -139,8 +139,15 @@ function render() {
   if (!store.ready) h += `<p class="trong">Đang tải dữ liệu…</p>`;
   if (store.mode === 'firebase' && !store.meId && !store.isMgr) h += `<p class="bao do">Gmail ${esc(store.auth.email)} chưa gắn với nhân viên nào. Nhờ Admin kiểm tra lại.</p>`;
   h += ({ toi: vToi, lich: vLich, tin: vTin, nghi: vNghi, doica: vDoiCa, nhansu: vNhanSu, thongbao: vThongBao })[v]();
+  const oldB = document.querySelector('.bang'), keep = oldB && UI.bangYm === UI.month ? oldB.scrollLeft : null;
   $('#main').className = v === 'lich' && UI.lichMode === 'thang' ? 'rong' : '';
   $('#main').innerHTML = h;
+  const bang = document.querySelector('.bang');
+  if (bang) { // giữ chỗ đang cuộn; lần đầu mở tháng này thì cuộn tới cột hôm nay
+    if (keep !== null) bang.scrollLeft = keep;
+    else { const th = bang.querySelector('th.nay'), nm = bang.querySelector('th.nm'); if (th && nm) bang.scrollLeft = th.offsetLeft - nm.offsetWidth - th.offsetWidth; }
+    UI.bangYm = UI.month;
+  } else UI.bangYm = null;
   if (v === 'lich' && UI.lichMode === 'ngay') { const b = document.querySelector('.dai-ngay .chon'); if (b) b.parentElement.scrollLeft = b.offsetLeft - b.parentElement.clientWidth / 2 + b.clientWidth / 2; }
   if (v === 'thongbao') markAllRead();
 }
@@ -222,9 +229,9 @@ function vNgay() {
   const ym = UI.month, n = dim(ym), lm = leaveMap(), ds = UI.day;
   let h = `<div class="thang-bar"><b>${ymLabel(ym)}</b>${ds !== todayS ? '<button class="nay" data-a="now">Hôm nay</button>' : ''}<button data-a="prev" aria-label="Tháng trước">‹</button><button data-a="next" aria-label="Tháng sau">›</button></div>`;
   h += `<div class="dai-ngay">`;
-  for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`; const sh = shortTeams(s, lm).filter(t => !UI.team || t.id === UI.team).length; h += `<button class="${s === ds ? 'chon' : ''} ${s === todayS ? 'nay' : ''} ${HOL[s] ? 'le' : ''} ${sh ? 'thieu' : ''} ${notesFor(s, UI.team).length ? 'co-gc' : ''}" data-day="${s}" aria-label="${esc(dayLong(s))}"><span>${HOL[s] ? 'Lễ' : WD[wdS(s)]}</span><b>${d}</b></button>`; }
+  for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`; const sh = shortTeams(s, lm).filter(t => !UI.team || t.id === UI.team).length; h += `<button class="${s === ds ? 'chon' : ''} ${s === todayS ? 'nay' : ''} ${HOL[s] ? 'le' : ''} ${sh ? 'thieu' : ''} ${notesFor(s, UI.team).length ? 'co-gc' : ''}" data-day="${s}" aria-label="${esc(dayLong(s))}"><span>${s === todayS ? 'Nay' : HOL[s] ? 'Lễ' : WD[wdS(s)]}</span><b>${d}</b></button>`; }
   h += `</div>`;
-  h += `<div class="dau-nhom" style="margin-top:12px"><h2>${esc(dayLong(ds))}</h2></div>`;
+  h += `<div class="dau-nhom" style="margin-top:12px"><h2>${esc(dayLong(ds))}${ds === todayS ? ' <span class="la-nay">Hôm nay</span>' : ''}</h2></div>`;
   if (HOL[ds]) h += `<p class="bao do"><b>${esc(HOL[ds])}</b> · ngày lễ</p>`;
   const nt = notesFor(ds, UI.team);
   if (nt.length || store.isMgr) h += `<div class="gc-ds">${nt.map(noteItem).join('')}${store.isMgr ? `<button class="them-gc" data-addnote="${ds}">+ Ghi chú cho ngày này</button>` : ''}</div>`;
@@ -256,7 +263,7 @@ function vThang() {
   }
   if (!staff.length) return h + `<p class="trong">Chưa có nhân sự.</p>`;
   let head = `<thead><tr><th class="nm">Nhân viên</th>`;
-  for (let d = 1; d <= n; d++) { const w = wdOf(ym, d), ds = `${ym}-${pad(d)}`, ho = HOL[ds]; const gn = notesFor(ds, UI.team); head += `<th class="${w === 0 ? 'cn' : ''} ${ds === todayS ? 'nay' : ''} ${ho ? 'le' : ''} ${gn.length ? 'co-gc' : ''}" ${ho || gn.length ? `title="${esc([ho, ...gn.map(n => n.text)].filter(Boolean).join(' · '))}"` : ''}>${ho ? 'Lễ' : WD[w]}<b>${d}</b></th>`; }
+  for (let d = 1; d <= n; d++) { const w = wdOf(ym, d), ds = `${ym}-${pad(d)}`, ho = HOL[ds]; const gn = notesFor(ds, UI.team); head += `<th class="${w === 0 ? 'cn' : ''} ${ds === todayS ? 'nay' : ''} ${ho ? 'le' : ''} ${gn.length ? 'co-gc' : ''}" ${ho || gn.length ? `title="${esc([ho, ...gn.map(n => n.text)].filter(Boolean).join(' · '))}"` : ''}>${ds === todayS ? 'Nay' : ho ? 'Lễ' : WD[w]}<b>${d}</b></th>`; }
   head += `<th>Ca</th></tr></thead>`;
   let body = ''; const short = {};
   for (const t of [...teams(), { id: '__none', name: 'Chưa chọn team', minStaff: 0, color: '#888' }]) {
@@ -271,13 +278,13 @@ function vThang() {
         if (c || lv) any[d] = true; if (isWork(c)) { tot++; if (!lv) cover[d]++; }
         const cls = lv ? (isWork(c) ? 't-phep t-clash' : 't-phep') : 't-' + tone(c);
         const txt = lv && !c ? 'Phép' : shiftCell(c);
-        body += `<td class="c ${cls} ${store.isMgr ? '' : 'ro'}" data-sid="${esc(p.id)}" data-d="${d}" title="${esc(lv ? lv.type : shiftLong(c))}" ${store.isMgr ? 'tabindex="0"' : ''}>${txt}</td>`;
+        body += `<td class="c ${cls} ${store.isMgr ? '' : 'ro'} ${ds === todayS ? 'nay' : ''}" data-sid="${esc(p.id)}" data-d="${d}" title="${esc(lv ? lv.type : shiftLong(c))}" ${store.isMgr ? 'tabindex="0"' : ''}>${txt}</td>`;
       }
       body += `<td class="tot">${tot}</td></tr>`;
     }
     const min = Number(t.minStaff) || 0;
     body += `<tr class="cov"><td class="nm">Đi làm (cần ${min})</td>`;
-    for (let d = 1; d <= n; d++) { const low = t.id !== '__none' && any[d] && cover[d] < min; if (low) (short[t.name] || (short[t.name] = [])).push(d); body += `<td class="${low ? 'thieu' : ''}">${any[d] ? cover[d] : ''}</td>`; }
+    for (let d = 1; d <= n; d++) { const low = t.id !== '__none' && any[d] && cover[d] < min; if (low) (short[t.name] || (short[t.name] = [])).push(d); body += `<td class="${low ? 'thieu' : ''} ${`${ym}-${pad(d)}` === todayS ? 'nay' : ''}">${any[d] ? cover[d] : ''}</td>`; }
     body += `<td></td></tr>`;
   }
   const sk = Object.keys(short);

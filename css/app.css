@@ -389,3 +389,14 @@ button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { bac
 .ls-dau span { font-size: 13px; color: var(--mo); text-align: right; }
 .ls ul { margin: 6px 0 0; padding-left: 18px; font-size: 14.5px; line-height: 1.5; }
 .ls s { color: var(--mo); }
+
+/* ---------- Làm nổi bật ngày hôm nay ---------- */
+.g thead th.nay { background: var(--chinh); color: var(--chu-tren-chinh); font-weight: 700; }
+.g thead th.nay b { color: var(--chu-tren-chinh); }
+.g td.nay { box-shadow: inset 2px 0 var(--chinh), inset -2px 0 var(--chinh); }
+.g td.c.nay { filter: saturate(1.25); }
+.g tbody tr:last-child td.nay { box-shadow: inset 2px 0 var(--chinh), inset -2px 0 var(--chinh), inset 0 -2px var(--chinh); }
+.dai-ngay button.nay:not(.chon) { box-shadow: inset 0 0 0 2px var(--chinh); background: var(--chinh-nhat); }
+.dai-ngay button.nay span { color: var(--chinh); font-weight: 700; }
+.la-nay { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 3px 10px; border-radius: 999px; background: var(--chinh); color: var(--chu-tren-chinh); font-size: 13px; font-weight: 650; }
+.cal .d.nay { background: var(--chinh-nhat); box-shadow: inset 0 0 0 2px var(--chinh); }
