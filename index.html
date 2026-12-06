@@ -2,55 +2,50 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0f4c5c">
-<title>Lịch làm việc Naia</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Naia Lịch làm việc</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Naia Lịch">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header>
-  <div class="hrow">
-    <div>
-      <h1>Lịch làm việc Naia Hội An</h1>
-      <p>Xếp ca theo giờ, xem lịch theo team, xin nghỉ và đổi ca</p>
-    </div>
-    <div id="who" class="who"></div>
+<header class="dau">
+  <div class="dau-trai">
+    <p class="ngay-tren" id="ngayTren"></p>
+    <h1 id="tieuDe">Naia Lịch</h1>
   </div>
-  <nav id="nav" hidden>
-    <a href="#lich">Lịch tháng</a>
-    <a href="#canhan">Lịch cá nhân</a>
-    <a href="#nghi">Nghỉ phép</a>
-    <a href="#doica">Đổi ca</a>
-    <a href="#nhansu">Nhân sự</a>
-    <a href="#thongbao">Thông báo</a>
-  </nav>
+  <div class="nut-dau" id="nutDau" hidden>
+    <button class="nut-tron" data-a="bell" aria-label="Thông báo">
+      <svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+      <i class="cham" id="chamTb" hidden></i>
+    </button>
+    <button class="nut-tron" data-a="account" aria-label="Tài khoản">
+      <svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+    </button>
+  </div>
 </header>
-<main id="main"><p class="note">Đang tải…</p></main>
 
-<dialog id="dlg"><p id="dlgMsg"></p><div class="acts end"><button id="dlgNo">Huỷ</button><button id="dlgYes" class="pri">Đồng ý</button></div></dialog>
+<main id="main"><p class="trong">Đang tải…</p></main>
 
-<dialog id="cpy"><p style="margin-top:0">Bấm <b>Sao chép</b> rồi dán vào Zalo hoặc email.</p><textarea id="cpyTxt" class="copy" readonly></textarea><div class="acts end"><button id="cpyClose">Đóng</button><button id="cpyGo" class="pri">Sao chép</button></div></dialog>
+<nav id="nav" class="thanh-duoi" aria-label="Chuyển màn" hidden>
+  <a href="#toi" data-v="toi"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.1 15.5V3"/><path d="M9.1 5.6C10.8 3.7 12.5 3 14.8 3c3.4 0 5.8 2.5 5.8 5.8v6.7"/><path d="M2.3 20.6C3.8 18 5.3 17.1 7 17.1c3 0 7.4 3.7 10.5 3.7 1.7 0 2.9-.9 4.2-2.7"/></svg><span>Của tôi</span></a>
+  <a href="#lich" data-v="lich"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 10h16M9 3v4M15 3v4"/><circle cx="8.6" cy="14.6" r="1" class="dac"/></svg><span>Lịch</span></a>
+  <a href="#nghi" data-v="nghi"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 0 1 17 0Z"/><path d="M12 12v7.5a1.8 1.8 0 0 1-3.6 0"/></svg><span>Nghỉ phép</span><i class="so" id="soNghi" hidden></i></a>
+  <a href="#doica" data-v="doica"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13"/><path d="m14 6 3 3-3 3"/><path d="M20 15H7"/><path d="m10 12-3 3 3 3"/></svg><span>Đổi ca</span><i class="so" id="soDoi" hidden></i></a>
+  <a href="#nhansu" data-v="nhansu" id="navNs"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="8" r="2.5"/><path d="M15.5 13.6A4.8 4.8 0 0 1 21 18"/></svg><span>Nhân sự</span></a>
+</nav>
 
-<dialog id="cell">
-  <form id="cellForm" class="form">
-    <h2 class="h3" id="cellTitle"></h2>
-    <div><span class="lbl">Mẫu giờ hay dùng</span><div id="cellPre" class="acts"></div></div>
-    <div class="row2">
-      <div><label for="cellA">Bắt đầu</label><input id="cellA" type="time" step="900"></div>
-      <div><label for="cellB">Kết thúc</label><input id="cellB" type="time" step="900"></div>
-    </div>
-    <label class="chk"><input type="checkbox" id="cellWeek"> Áp dụng cho cùng thứ này trong cả tháng</label>
-    <div class="acts">
-      <button type="submit" class="pri">Lưu ca</button>
-      <button type="button" id="cellOff">Nghỉ tuần</button>
-      <button type="button" id="cellClear">Xoá ô</button>
-      <button type="button" id="cellCancel">Huỷ</button>
-    </div>
-  </form>
-</dialog>
-
+<!-- Bảng trượt dùng chung -->
+<dialog id="sheet" class="sheet"><div class="sheet-keo"></div><div id="sheetBody"></div></dialog>
+<dialog id="dlg" class="hop"><p id="dlgMsg"></p><div class="hang-nut"><button class="nut-phu" id="dlgNo">Huỷ</button><button class="nut-chinh" id="dlgYes">Đồng ý</button></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="js/app.js"></script>
 </body>

@@ -4,14 +4,16 @@ App web để xếp lịch làm việc cho nhân sự Naia: xếp ca theo giờ,
 
 ## Tính năng
 
-| Tab | Dùng để |
+Thiết kế cho điện thoại trước (giao diện kiểu iOS giống app Naia Retreat), có thể cài lên màn hình chính như một app.
+
+| Màn (thanh dưới) | Dùng để |
 |---|---|
-| **Lịch tháng** | Bảng lịch cả tháng, chia theo team. Quản lý bấm vào ô để nhập giờ ca (ví dụ 08:00–16:00), hoặc dùng "Tô nhanh" với các mẫu giờ hay dùng. Có cảnh báo khi team nào thiếu người, đánh dấu ngày lễ Việt Nam, nút lặp lại tuần cuối tháng trước, nút sao chép lịch gửi Zalo. |
-| **Lịch cá nhân** | Lịch dạng tờ lịch của từng người, số ca trong tháng, số ngày phép năm còn lại. |
-| **Nghỉ phép** | Nhân viên gửi đơn nghỉ. Quản lý duyệt hoặc từ chối, xem trước số ngày phép còn lại và team có bị thiếu người không. |
-| **Đổi ca** | Nhân viên xin đổi ca với người khác. Quản lý xác nhận thì lịch tự cập nhật. |
-| **Nhân sự** | Thêm/sửa nhân viên (tên, team, vị trí, Gmail đăng nhập, số ngày phép), quản lý team và số người tối thiểu mỗi ngày, mẫu giờ ca. |
-| **Thông báo** | Thông báo khi có đơn nghỉ mới, đơn được duyệt/từ chối, đổi ca, lịch tháng được cập nhật. Có thể bật thông báo hiện trên máy. |
+| **Của tôi** | Ca hôm nay, 7 ngày tới, số ca trong tháng, số ngày phép còn lại, lịch tháng của mình. Quản lý thấy thêm mục "Cần xử lý" (đơn chờ duyệt, đổi ca, team thiếu người hôm nay/ngày mai). |
+| **Lịch** | "Theo ngày": vuốt chọn ngày, xem ai làm ca nào theo từng team, team thiếu người hiện màu đỏ. "Cả tháng": bảng cả tháng, quản lý bấm ô để nhập giờ hoặc tô nhanh bằng mẫu giờ. Có ngày lễ Việt Nam, lặp tuần cuối tháng trước, gửi lịch qua Zalo. |
+| **Nghỉ phép** | Gửi đơn nghỉ. Quản lý duyệt/từ chối, xem trước số ngày phép còn lại và team có bị thiếu người không. |
+| **Đổi ca** | Xin đổi ca với người khác. Quản lý xác nhận thì lịch tự cập nhật. |
+| **Nhân sự** (chỉ quản lý) | Thêm/sửa nhân viên (tên, team, vị trí, Gmail đăng nhập, số ngày phép), team và số người tối thiểu mỗi ngày, mẫu giờ ca. |
+| Chuông thông báo (góc trên) | Đơn nghỉ mới, đơn được duyệt/từ chối, đổi ca, lịch tháng đã xong. |
 
 Team mặc định: Sale online, Marketing, Spa, Bếp, Lễ Tân, Housekeeping (sửa được trong tab Nhân sự).
 
@@ -30,6 +32,9 @@ Team mặc định: Sale online, Marketing, Spa, Bếp, Lễ Tân, Housekeeping 
 
 ```
 index.html            Trang chính
+manifest.webmanifest  Thông tin để cài app lên màn hình chính
+sw.js                 Lưu sẵn giao diện (tăng PHIEN_BAN mỗi lần sửa app)
+icons/                Logo Naia
 css/app.css           Giao diện
 js/config.js          Cấu hình Firebase (dán vào đây)
 js/store.js           Lưu và đọc dữ liệu (Firebase hoặc dùng thử)
