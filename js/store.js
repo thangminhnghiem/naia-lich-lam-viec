@@ -36,7 +36,7 @@ export const store = {
   meId: null,
   ready: false,
   data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], logs: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {} },
-  demoAs: 'mgr'
+  demoAs: null
 };
 
 let onChange = () => {};
@@ -51,8 +51,10 @@ function changed() { computeMe(); onChange(); }
 function computeMe() {
   const d = store.data;
   if (store.mode === 'demo') {
-    store.isMgr = store.demoAs === 'mgr';
-    store.meId = store.demoAs === 'mgr' ? (d.staff.find(s => s.isManager) || {}).id || null : store.demoAs;
+    // Dùng thử: tài khoản do người dùng chọn ở màn "Chọn tài khoản" (nhớ trên máy này)
+    const me = store.demoAs === 'mgr' ? d.staff.find(s => s.isManager && s.active !== false) : d.staff.find(s => s.id === store.demoAs && s.active !== false);
+    store.meId = me ? me.id : null; store.isMgr = !!(me && me.isManager);
+    if (store.auth.state === 'ok' && !me) store.auth.state = 'pick';
     return;
   }
   const em = lower(store.auth.email);
@@ -64,7 +66,7 @@ function computeMe() {
 /* ------------------------- khởi động ------------------------- */
 export async function init(cb) {
   onChange = cb;
-  if (store.mode === 'demo') { loadDemo(); store.auth.state = 'ok'; store.ready = true; changed(); return; }
+  if (store.mode === 'demo') { loadDemo(); store.auth.state = store.demoAs ? 'ok' : 'pick'; store.ready = true; changed(); return; }
   try {
     const [appM, authM, fsM] = await Promise.all([
       import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
@@ -228,7 +230,7 @@ function loadDemo() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) {}
   const d = store.data;
-  if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notes: o.notes || [], posts: o.posts || [], logs: o.logs || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || 'mgr'; }
+  if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notes: o.notes || [], posts: o.posts || [], logs: o.logs || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || null; }
   if (!d.teams.length) d.teams = clone(DEFAULT_TEAMS);
   if (!d.staff.length) d.staff = clone(DEMO_STAFF);
 }
@@ -236,5 +238,5 @@ function saveDemo() {
   const d = store.data;
   try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notes: d.notes, posts: d.posts, logs: (d.logs || []).slice(-200), notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
 }
-export function setDemoAs(v) { store.demoAs = v; saveDemo(); changed(); }
+export function setDemoAs(v) { store.demoAs = v; store.auth.state = v ? 'ok' : 'pick'; saveDemo(); changed(); }
 export function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch (e) {} location.reload(); }

@@ -134,7 +134,7 @@ function render() {
   badge($('#soDon'), store.isMgr ? D().leaves.filter(l => l.status === 'cho').length + D().swaps.filter(w => w.status === 'cho').length : 0);
   $('#chamTb').hidden = !unread() || v === 'thongbao';
   let h = '';
-  if (store.mode === 'demo') h += `<p class="bao"><b>Dùng thử</b> · dữ liệu chỉ lưu trên máy này. Bấm biểu tượng người ở góc trên để đổi vai trò.</p>`;
+  if (store.mode === 'demo') h += `<p class="bao"><b>Dùng thử</b> · dữ liệu chỉ lưu trên máy này (chưa nối Firebase).</p>`;
   if (store.error) h += `<p class="bao do">${esc(store.error)}</p>`;
   if (!store.ready) h += `<p class="trong">Đang tải dữ liệu…</p>`;
   if (store.mode === 'firebase' && !store.meId && !store.isMgr) h += `<p class="bao do">Gmail ${esc(store.auth.email)} chưa gắn với nhân viên nào. Nhờ Admin kiểm tra lại.</p>`;
@@ -154,6 +154,7 @@ function render() {
 
 function gate(st) {
   const logo = `<img src="icons/icon-192.png" alt="">`;
+  if (st === 'pick') return pickScreen();
   if (st === 'loading') return `<div class="cong">${logo}<p>Đang kiểm tra đăng nhập…</p></div>`;
   if (st === 'error') return `<div class="cong">${logo}<h2>Có lỗi</h2><p>${esc(store.error)}</p></div>`;
   if (st === 'signedout') return `<div class="cong">${logo}<h2>Naia Lịch làm việc</h2><p>Đăng nhập bằng Gmail mà Admin đã thêm vào danh sách nhân sự.</p><button class="nut-chinh" data-a="signin">Đăng nhập bằng Google</button></div>`;
@@ -164,6 +165,19 @@ function gate(st) {
 
 const caPill = (code, lv) => lv ? `<span class="ca t-phep ${isWork(code) ? 't-clash' : ''}">${esc(lv.type === 'Nghỉ phép năm' ? 'Nghỉ phép' : lv.type)}</span>` : code ? `<span class="ca t-${tone(code)}">${esc(shiftLong(code))}</span>` : `<span class="ca t-none">Chưa xếp</span>`;
 const ngayO = ds => { const w = wdS(ds); return `<span class="ngay-o ${HOL[ds] ? 'le' : w === 0 ? 'cn' : ''}"><span>${WD[w]}</span><b>${Number(ds.slice(8))}</b></span>`; };
+
+/* ======================= Chọn tài khoản ======================= */
+function pickScreen() {
+  const list = activeStaff();
+  let h = `<div class="chon-tk"><img class="logo-tk" src="icons/icon-192.png" alt=""><h2>Chọn tài khoản của bạn</h2><p class="ghi">Bấm vào tên mình. Máy này sẽ nhớ cho lần sau.</p>
+<input id="timTen" class="o tim" type="search" placeholder="Tìm tên…" autocomplete="off" aria-label="Tìm tên">`;
+  for (const t of [...teams(), { id: '__none', name: 'Khác' }]) {
+    const ppl = list.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id); if (!ppl.length) continue;
+    h += `<div class="nhom-tk"><div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ppl.map(p => `<button class="dong" data-acc="${esc(p.id)}" data-ten="${esc(fold(p.name))}">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}</div><span class="mui">›</span></button>`).join('')}</div></div>`;
+  }
+  return h + `<p class="trong" id="khongThay" hidden>Không thấy tên. Nhờ Admin thêm bạn vào Nhân sự.</p></div>`;
+}
+function loginAs(p) { closeSheet(); seen = null; setDemoAs(p.id); location.hash = '#toi'; toast(`Xin chào ${p.name}!`); }
 
 /* ======================= Của tôi ======================= */
 function vToi() {
@@ -533,8 +547,8 @@ function sheetAccount() {
   const me = staffById(store.meId);
   let b = `<div class="ds"><div class="dong">${avt(me)}<div class="giua"><b>${esc(me ? me.name : store.auth.email || 'Admin')}</b><span>${store.isMgr ? 'Admin' : 'Nhân viên'}${me && teamOf(me.teamId) ? ' · ' + esc(teamOf(me.teamId).name) : ''}</span></div></div></div>`;
   if (store.mode === 'demo') {
-    b += `<label class="truong" style="margin-top:12px">Dùng thử với vai trò<select id="demoAs"><option value="mgr" ${store.demoAs === 'mgr' ? 'selected' : ''}>Admin</option>${activeStaff().map(p => `<option value="${esc(p.id)}" ${store.demoAs === p.id ? 'selected' : ''}>${esc(p.name)} (nhân viên)</option>`).join('')}</select></label>
-<div class="hang-nut"><button class="nut-phu do" data-a="resetDemo">Xoá dữ liệu dùng thử</button></div>`;
+    b += `<div class="hang-nut"><button class="nut-phu" data-a="logoutAcc">Đổi tài khoản</button></div>
+${store.isMgr ? '<div class="hang-nut"><button class="nut-phu nho do" data-a="resetDemo">Xoá dữ liệu dùng thử</button></div>' : ''}`;
   } else b += `<div class="hang-nut"><button class="nut-phu do" data-a="signout">Đăng xuất</button></div>`;
   b += `<p class="ghi" style="margin-top:14px"><b>Cài app lên màn hình chính:</b> iPhone mở bằng Safari, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính". Android mở bằng Chrome, bấm dấu ⋮ rồi chọn "Thêm vào màn hình chính".</p>`;
   openSheet('Tài khoản', b);
@@ -682,6 +696,7 @@ document.addEventListener('click', async e => {
   switch (ds.a) {
     case 'signin': try { await signIn(); } catch (x) { toast('Đăng nhập không thành công: ' + (x.code || x.message)); } return;
     case 'signout': closeSheet(); signOut(); return;
+    case 'logoutAcc': closeSheet(); seen = null; setDemoAs(null); return;
     case 'resetDemo': if (await ask('Xoá toàn bộ dữ liệu dùng thử trên máy này?')) resetDemo(); return;
     case 'bell': location.hash = '#thongbao'; return;
     case 'account': sheetAccount(); return;
@@ -708,6 +723,7 @@ document.addEventListener('click', async e => {
     case 'cellClear': saveCell(''); return;
   }
   if (ds.pick) { pickMention(t); return; }
+  if (ds.acc) { const p = staffById(ds.acc); if (p) loginAs(p); return; }
   if (ds.go) { location.hash = '#' + ds.go; return; }
   if ('addnote' in ds) { sheetNote(null, ds.addnote || (UI.lichMode === 'thang' && ymOf(UI.day) !== UI.month ? `${UI.month}-01` : UI.day)); return; }
   if (ds.note) { sheetNote(ds.note); return; }
@@ -755,7 +771,11 @@ function pickMention(btn) {
   const pos = ta.selectionStart, before = ta.value.slice(0, pos).replace(/@([^@\n]{0,25})$/, '@' + p.name + ' ');
   ta.value = before + ta.value.slice(pos); ta.focus(); ta.setSelectionRange(before.length, before.length); box.hidden = true;
 }
-document.addEventListener('input', e => { if (e.target.matches('textarea[data-nhac]')) updMention(e.target); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'timTen') { const q = fold(e.target.value).trim(); let any = false;
+    document.querySelectorAll('[data-acc]').forEach(b => { const ok = !q || b.dataset.ten.includes(q); b.hidden = !ok; if (ok) any = true; });
+    document.querySelectorAll('.nhom-tk').forEach(g => { g.hidden = ![...g.querySelectorAll('[data-acc]')].some(b => !b.hidden); });
+    $('#khongThay').hidden = any; return; } if (e.target.matches('textarea[data-nhac]')) updMention(e.target); });
 document.addEventListener('keydown', e => {
   if (e.target.matches('textarea[data-nhac]') && e.key === 'Enter' && !e.isComposing) {
     const box = e.target.parentElement.querySelector('.goi-y'), first = box && !box.hidden && box.querySelector('button');
@@ -767,7 +787,6 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('td.c')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('change', e => {
   const id = e.target.id;
-  if (id === 'demoAs') { setDemoAs(e.target.value); seen = null; closeSheet(); toast('Đang dùng thử với vai trò: ' + e.target.selectedOptions[0].text); }
   if (id === 'lFrom' && $('#lTo') && $('#lTo').value < e.target.value) $('#lTo').value = e.target.value;
   if (['lStaff', 'lType', 'lFrom'].includes(id)) updRem();
   if (id === 'wDa' && $('#wDb')) $('#wDb').value = e.target.value;

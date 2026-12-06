@@ -9,3 +9,4 @@
 - Chưa làm: kết nối Firebase thật (người dùng để sau), Google Sheets (xem docs/ke-hoach-google-sheets.md), thông báo khi app đóng (cần FCM + gói Blaze).
 - Naia không phải khách sạn: đừng dùng chữ "khách sạn" trong app. Vai trò quản lý hiển thị là "Admin" trong app (code vẫn dùng isMgr/isManager, "mgr").
 - Không chia ca sáng/chiều/tối: mọi ngày đi làm cùng một màu (.t-lam).
+- Màn đầu (chế độ dùng thử): nhân viên chọn tên mình, không có mã PIN (Thắng quyết định). store.demoAs = staffId, nhớ trên máy; "Đổi tài khoản" trong sheet Tài khoản. Khi nối Firebase cần quyết lại cách đăng nhập (chọn tên không có bảo mật).
