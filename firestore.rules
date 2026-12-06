@@ -64,6 +64,12 @@ service cloud.firestore {
       allow write: if isMgr();
     }
 
+    // Lịch sử sửa lịch: chỉ Admin xem và ghi, không ai sửa/xoá được.
+    match /logs/{id} {
+      allow read, create: if isMgr();
+      allow update, delete: if false;
+    }
+
     // Bảng tin: chỉ quản lý đăng, ghim và sửa; mọi người đọc và bình luận (bình luận nằm ở comments).
     match /posts/{id} {
       allow read: if isMember();

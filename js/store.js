@@ -35,7 +35,7 @@ export const store = {
   isMgr: false,
   meId: null,
   ready: false,
-  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {} },
+  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], logs: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {} },
   demoAs: 'mgr'
 };
 
@@ -106,6 +106,9 @@ function subscribeAll() {
   }, err));
   unsubs.push(onSnapshot(doc(db, 'config', 'main'), s => { store.data.cfg = { ...DEFAULT_CFG, ...(s.exists() ? s.data() : {}) }; changed(); }, err));
   unsubs.push(onSnapshot(doc(db, 'config', 'access'), s => { if (s.exists()) { store.data.access = s.data(); changed(); } }, err));
+  computeMe();
+  // Lịch sử sửa lịch: chỉ Admin đọc được (quy tắc Firestore chặn nhân viên), lấy 200 bản gần nhất.
+  if (store.isMgr) unsubs.push(onSnapshot(query(collection(db, 'logs'), orderBy('at', 'desc'), limit(200)), s => { store.data.logs = s.docs.map(d => ({ id: d.id, ...d.data() })); changed(); }, e => console.warn(e)));
   if (monthWatched) { const m = monthWatched; monthWatched = null; watchMonth(m); }
 }
 const loaded = new Set();
@@ -225,13 +228,13 @@ function loadDemo() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) {}
   const d = store.data;
-  if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notes: o.notes || [], posts: o.posts || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || 'mgr'; }
+  if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notes: o.notes || [], posts: o.posts || [], logs: o.logs || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || 'mgr'; }
   if (!d.teams.length) d.teams = clone(DEFAULT_TEAMS);
   if (!d.staff.length) d.staff = clone(DEMO_STAFF);
 }
 function saveDemo() {
   const d = store.data;
-  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notes: d.notes, posts: d.posts, notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
+  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notes: d.notes, posts: d.posts, logs: (d.logs || []).slice(-200), notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
 }
 export function setDemoAs(v) { store.demoAs = v; saveDemo(); changed(); }
 export function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch (e) {} location.reload(); }

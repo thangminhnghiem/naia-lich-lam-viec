@@ -178,7 +178,7 @@ function vToi() {
   if (!me) return h + (store.isMgr ? `<p class="trong">Tài khoản Admin chưa gắn với nhân viên nào nên không có lịch riêng. Xem lịch cả team ở tab Lịch.</p>` : '');
   const c = codeOn(me.id, todayS), lv = lm[me.id] && lm[me.id][todayS], t = teamOf(me.teamId);
   const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>` : c === OFF ? `<div class="gio chu">Nghỉ tuần</div>` : `<div class="gio chu">Chưa xếp ca</div>`;
-  h += `<div class="hom-nay" style="margin-top:${h ? 18 : 4}px"><div class="nhan">Hôm nay · ${esc(me.name)}</div>${big}<div class="phu">${esc(t ? t.name : '')}${me.position ? ' · ' + esc(me.position) : ''}</div>${HOL[todayS] ? `<span class="le">${esc(HOL[todayS])}</span>` : ''}</div>`;
+  h += `<div class="hom-nay" style="margin-top:${h ? 18 : 4}px"><div class="nhan">Hôm nay · ${esc(me.name)}</div>${big}<div class="phu">${esc(t ? t.name : '')}${me.position ? ' · ' + esc(me.position) : ''}</div>${(n => n && n.left <= 180 ? `<span class="sap-ca">Vào ca sau ${n.left >= 60 ? Math.floor(n.left / 60) + ' giờ ' : ''}${n.left % 60 ? (n.left % 60) + ' phút' : ''}</span>` : '')(nextStart(me.id))}${HOL[todayS] ? `<span class="le">${esc(HOL[todayS])}</span>` : ''}</div>`;
   const nt = notesFor(todayS, me.teamId); if (nt.length) h += `<div class="gc-ds" style="margin-top:10px">${nt.map(noteItem).join('')}</div>`;
   let rows = '';
   for (let k = 1; k <= 7; k++) {
@@ -362,7 +362,7 @@ function vTin() {
 /* ======================= Nhân sự ======================= */
 function vNhanSu() {
   const yr = String(new Date().getFullYear());
-  let h = `<div class="hang-nut" style="margin:4px 0 12px"><button class="nut-chinh" data-a="addstaff">+ Thêm nhân viên</button><button class="nut-phu" data-a="cfg">Cài đặt</button></div>`;
+  let h = `<div class="hang-nut" style="margin:4px 0 12px"><button class="nut-chinh" data-a="addstaff">+ Thêm nhân viên</button><button class="nut-phu" data-a="cfg">Cài đặt</button><button class="nut-phu" data-a="logs">Lịch sử sửa lịch</button></div>`;
   h += teamChips();
   for (const t of [...teams(), { id: '__none', name: 'Chưa chọn team', color: '#888' }]) {
     if (UI.team && t.id !== UI.team) continue;
@@ -394,12 +394,7 @@ function pushNew() {
   for (const n of mine) {
     if (seen.has(n.id)) continue; seen.add(n.id);
     if (n.by && n.by === store.meId) continue;
-    toast(n.text);
-    if ('Notification' in window && Notification.permission === 'granted') {
-      const opt = { body: n.text, tag: n.id, icon: 'icons/icon-192.png' };
-      const fallback = () => { try { new Notification('Naia Lịch', opt); } catch (e) {} };
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('Naia Lịch', opt)).catch(fallback); else fallback();
-    }
+    toast(n.text); sysNotify(n.text, n.id);
   }
 }
 
@@ -470,7 +465,7 @@ function saveCell(code) {
   const cells = JSON.parse(JSON.stringify(D().sched[ym] || {})), r = cells[sid] || (cells[sid] = {});
   if ($('#cellWeek') && $('#cellWeek').checked) { const wd = wdOf(ym, d); for (let x = 1; x <= dim(ym); x++) if (wdOf(ym, x) === wd) { if (code) r[x] = code; else delete r[x]; } toast(`Đã áp dụng cho mọi ${WDL[wd].toLowerCase()} trong tháng`); }
   else { if (code) r[d] = code; else delete r[d]; }
-  closeSheet(); setMonth(ym, cells);
+  closeSheet(); saveMonth(ym, cells, 'sua');
 }
 
 function sheetStaff(id) {
@@ -521,6 +516,11 @@ ${store.isMgr ? '<label class="chk"><input type="checkbox" id="pPin"> Ghim lên 
 <label class="chk"><input type="checkbox" id="pAll" checked> Báo cho mọi người</label>
 <button class="nut-chinh ca-dong" type="submit">Đăng thông báo</button>
 <p class="ghi">Người được @nhắc tên sẽ nhận thông báo riêng.</p></form>`);
+}
+function sheetLogs() {
+  const list = [...D().logs].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100);
+  const one = c => { const ds = `${c.ym || ''}-${pad(c.d)}`; return `<li><b>${esc(nameOf(c.s))}</b> · ${WD[wdS(ds)]} ${esc(fmtDs(ds))}: <s>${esc(codeLbl(c.f))}</s> → <b>${esc(codeLbl(c.t))}</b></li>`; };
+  openSheet('Lịch sử sửa lịch', list.length ? `<p class="ghi" style="margin:-6px 0 10px">Ai sửa lịch, sửa gì, lúc nào. Chỉ Admin xem được.</p><div class="ls-ds">${list.map(g => `<div class="ls"><div class="ls-dau"><b>${esc(g.byName || 'Admin')}</b><span>${esc(WHY[g.why] || 'Sửa ca')} · ${esc(ago(g.at))}</span></div><ul>${(g.changes || []).slice(0, 6).map(c => one({ ...c, ym: g.ym })).join('')}</ul>${(g.n || 0) > 6 ? `<p class="ghi">và ${g.n - 6} ô khác trong ${esc(ymLabel(g.ym).toLowerCase())}</p>` : ''}</div>`).join('')}</div>` : `<p class="trong">Chưa có thay đổi nào được ghi lại.</p>`);
 }
 function sheetAccount() {
   const me = staffById(store.meId);
@@ -588,7 +588,62 @@ function shareText(txt) {
 }
 
 /* ======================= hành động ======================= */
-function setCell(sid, d, code) { const ym = UI.month, cells = JSON.parse(JSON.stringify(D().sched[ym] || {})); const r = cells[sid] || (cells[sid] = {}); if (code) r[d] = code; else delete r[d]; setMonth(ym, cells); }
+function setCell(sid, d, code) { const ym = UI.month, cells = JSON.parse(JSON.stringify(D().sched[ym] || {})); const r = cells[sid] || (cells[sid] = {}); if (code) r[d] = code; else delete r[d]; saveMonth(ym, cells, 'to'); }
+
+/* ======================= lưu lịch: ghi lịch sử + báo người bị đổi ca ======================= */
+const codeLbl = c => !c ? 'trống' : c === OFF ? 'Nghỉ tuần' : shiftShort(c);
+const WHY = { sua: 'Sửa ca', to: 'Tô nhanh', lap: 'Lặp tuần cuối tháng trước', doica: 'Đổi ca được xác nhận' };
+function diffMonth(old, cells) {
+  const out = [];
+  for (const sid of new Set([...Object.keys(old || {}), ...Object.keys(cells || {})])) {
+    const a = (old || {})[sid] || {}, b = (cells || {})[sid] || {};
+    for (const d of new Set([...Object.keys(a), ...Object.keys(b)])) if ((a[d] || '') !== (b[d] || '')) out.push({ s: sid, d: Number(d), f: a[d] || '', t: b[d] || '' });
+  }
+  return out.sort((x, y) => x.d - y.d);
+}
+let pendingChg = {}, chgTimer = null;
+function saveMonth(ym, cells, why, old, silent) {
+  const ch = diffMonth(old || D().sched[ym] || {}, cells);
+  setMonth(ym, cells);
+  if (!ch.length) return;
+  put('logs', { id: uid('h'), at: new Date().toISOString(), by: store.meId || '', byName: myName(), byEmail: lower(store.auth.email), ym, why: why || 'sua', n: ch.length, changes: ch.slice(0, 120) });
+  if (silent) return;
+  for (const c of ch) (pendingChg[c.s] || (pendingChg[c.s] = [])).push({ ym, ...c });
+  clearTimeout(chgTimer); chgTimer = setTimeout(flushChg, 8000); // gom các lần tô liên tiếp thành 1 thông báo
+}
+function flushChg() {
+  clearTimeout(chgTimer); const all = pendingChg; pendingChg = {};
+  for (const [sid, list] of Object.entries(all)) {
+    if (sid === store.meId || !staffById(sid)) continue;
+    const m = new Map(); for (const c of list) { const k = c.ym + '-' + pad(c.d); const o = m.get(k); m.set(k, { ds: k, f: o ? o.f : c.f, t: c.t }); }
+    const real = [...m.values()].filter(c => c.f !== c.t).sort((a, b) => a.ds.localeCompare(b.ds)); if (!real.length) continue;
+    const txt = real.length <= 3 ? real.map(c => `${WD[wdS(c.ds)]} ${fmtDs(c.ds)}: ${codeLbl(c.f)} → ${codeLbl(c.t)}`).join('; ') : `${real.length} ngày (từ ${fmtDs(real[0].ds)} đến ${fmtDs(real[real.length - 1].ds)})`;
+    notify(sid, `${myName()} đã sửa lịch làm của bạn: ${txt}.`, 'toi');
+  }
+}
+window.addEventListener('pagehide', flushChg);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushChg(); });
+
+/* ======================= nhắc trước giờ vào ca ======================= */
+function sysNotify(text, tag) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opt = { body: text, tag, icon: 'icons/icon-192.png' };
+  const fallback = () => { try { new Notification('Naia Lịch', opt); } catch (e) {} };
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('Naia Lịch', opt)).catch(fallback); else fallback();
+}
+function nextStart(sid) { // khoảng giờ sắp bắt đầu hôm nay (phút còn lại), bỏ qua ngày nghỉ phép
+  const now = new Date(), ds = toS(now); if ((leaveMap()[sid] || {})[ds]) return null;
+  for (const r of parseShifts(codeOn(sid, ds))) { const [h, m] = r.a.split(':').map(Number); const st = new Date(now); st.setHours(h, m, 0, 0); const left = Math.round((st - now) / 60000); if (left > 0) return { ds, a: r.a, b: r.b, left }; }
+  return null;
+}
+function checkShiftSoon() {
+  if (store.auth.state !== 'ok' || !store.ready || !store.meId) return;
+  const n = nextStart(store.meId); if (!n || n.left > 60) return;
+  const key = `naia-nhac-${n.ds}-${n.a}`; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+  const text = `Ca của bạn bắt đầu lúc ${n.a} (còn ${n.left} phút), làm đến ${n.b}.`;
+  toast(text); sysNotify(text, key);
+}
+setInterval(() => { checkShiftSoon(); if (store.auth.state === 'ok' && view() === 'toi' && !$('#sheet').open) render(); }, 60000); // cập nhật "Vào ca sau …"
 function moveUp(col, arr, id) {
   const all = [...arr].sort((a, b) => (a.order || 0) - (b.order || 0)); const i = all.findIndex(x => x.id === id); if (i <= 0) { toast('Đã ở trên cùng'); return; }
   all.forEach((x, k) => x.order = k + 1); const a = all[i - 1], b = all[i]; [a.order, b.order] = [b.order, a.order];
@@ -603,13 +658,14 @@ async function repeatWeek() {
     for (let d = 1; d <= n; d++) { const c = pat[wdOf(UI.month, d)]; if (c && !row[d]) { row[d] = c; added++; } }
   }
   if (!added) { toast('Tuần cuối tháng trước chưa có ca nào để lặp'); return; }
-  if (await ask(`Điền ${added} ô trống của ${ymLabel(UI.month)} theo tuần cuối tháng trước? Ô đã có ca sẽ giữ nguyên.`)) setMonth(UI.month, cur);
+  if (await ask(`Điền ${added} ô trống của ${ymLabel(UI.month)} theo tuần cuối tháng trước? Ô đã có ca sẽ giữ nguyên.`)) saveMonth(UI.month, cur, 'lap');
 }
 function swapDay(cells, a, b, d) { const ca = codeAt(cells, a, d), cb = codeAt(cells, b, d); const ra = cells[a] || (cells[a] = {}), rb = cells[b] || (cells[b] = {}); if (cb) ra[d] = cb; else delete ra[d]; if (ca) rb[d] = ca; else delete rb[d]; }
 async function applySwap(w) {
   const ma = ymOf(w.da), mb = ymOf(w.db); const A = await getMonth(ma); const B = ma === mb ? A : await getMonth(mb);
+  const oA = JSON.parse(JSON.stringify(A)), oB = JSON.parse(JSON.stringify(B));
   swapDay(A, w.a, w.b, Number(w.da.slice(8))); if (w.db !== w.da) swapDay(B, w.a, w.b, Number(w.db.slice(8)));
-  setMonth(ma, A); if (mb !== ma) setMonth(mb, B);
+  saveMonth(ma, A, 'doica', oA, true); if (mb !== ma) saveMonth(mb, B, 'doica', oB, true);
 }
 const range = l => fmtDs(l.from) + (l.to !== l.from ? '–' + fmtDs(l.to) : '');
 const goMonth = ym => { UI.month = ym; watchMonth(ym); };
@@ -631,6 +687,7 @@ document.addEventListener('click', async e => {
     case 'addstaff': sheetStaff(null); return;
     case 'addteam': sheetTeam(null); return;
     case 'cfg': sheetCfg(); return;
+    case 'logs': sheetLogs(); return;
     case 'repeat': repeatWeek(); return;
     case 'announce': notify('all', `Lịch làm việc ${ymLabel(UI.month).toLowerCase()} đã được cập nhật. Mọi người vào xem nhé.`, 'toi'); toast('Đã báo cho mọi người'); return;
     case 'copyall': shareText(activeStaff().filter(p => !UI.team || p.teamId === UI.team).map(textFor).join('\n\n')); return;
@@ -800,5 +857,5 @@ window.addEventListener('hashchange', () => { closeSheet(); render(); window.scr
 window.addEventListener('scroll', () => document.body.classList.toggle('da-cuon', window.scrollY > 30), { passive: true });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-init(() => { render(); pushNew(); if (cmtOpen) refreshComments(); });
+init(() => { render(); pushNew(); if (cmtOpen) refreshComments(); checkShiftSoon(); });
 watchMonth(UI.month);

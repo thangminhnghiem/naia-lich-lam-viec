@@ -12,8 +12,8 @@ Thiết kế cho điện thoại trước (giao diện kiểu iOS giống app Na
 | **Lịch** | Admin thêm ghi chú cho từng ngày (ví dụ "Đoàn khách 20 người"), cho tất cả hoặc một team, có chấm vàng trên lịch. "Theo ngày": vuốt chọn ngày, xem ai làm ca nào theo từng team, team thiếu người hiện màu đỏ. "Cả tháng": bảng cả tháng, Admin bấm ô để nhập giờ hoặc tô nhanh bằng mẫu giờ. Có ngày lễ Việt Nam, lặp tuần cuối tháng trước, gửi lịch qua Zalo. |
 | **Bảng tin** | Chỉ Admin đăng thông báo, có thể ghim thông báo quan trọng lên đầu (hiện luôn ở đầu màn Của tôi). Bình luận dưới bài, gõ @ để nhắc tên. |
 | **Yêu cầu** (Nghỉ phép / Đổi ca) | Gửi đơn nghỉ, xin đổi ca. Admin duyệt hoặc từ chối (bắt buộc ghi lý do), xem trước số ngày phép còn lại và team có bị thiếu người không. Mỗi đơn có phần bình luận để trao đổi. Đổi ca được xác nhận thì lịch tự cập nhật. |
-| **Nhân sự** (chỉ Admin) | Thêm/sửa nhân viên (tên, team, vị trí, Gmail đăng nhập, số ngày phép), team và số người tối thiểu mỗi ngày, mẫu giờ ca. |
-| Chuông thông báo (góc trên) | Đơn nghỉ mới, đơn được duyệt/từ chối, đổi ca, lịch tháng đã xong, bình luận mới, được @nhắc tên, bài và ghi chú mới. |
+| **Nhân sự** (chỉ Admin) | Xem "Lịch sử sửa lịch" (ai sửa, sửa gì, lúc nào). Thêm/sửa nhân viên (tên, team, vị trí, Gmail đăng nhập, số ngày phép), team và số người tối thiểu mỗi ngày, mẫu giờ ca. |
+| Chuông thông báo (góc trên) | Nhắc trước giờ vào ca 1 tiếng (khi app đang mở), báo khi Admin sửa ca của mình, Đơn nghỉ mới, đơn được duyệt/từ chối, đổi ca, lịch tháng đã xong, bình luận mới, được @nhắc tên, bài và ghi chú mới. |
 
 Team mặc định: Sale online, Marketing, Spa, Bếp, Lễ Tân, Housekeeping (sửa được trong tab Nhân sự).
 

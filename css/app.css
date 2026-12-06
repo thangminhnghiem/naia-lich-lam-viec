@@ -380,3 +380,12 @@ button.dong:active, a.dong:active, .gc[data-note]:active, .ghim-the:active { bac
 .g td.c { font-size: 13px; letter-spacing: -.2px; }
 .kg { display: block; white-space: nowrap; }
 .ca.gay .kg { display: block; }
+
+/* ---------- Nhắc ca + lịch sử sửa lịch ---------- */
+.sap-ca { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: var(--chinh); color: var(--chu-tren-chinh); font-size: 13px; font-weight: 650; }
+.ls-ds { display: flex; flex-direction: column; gap: 10px; }
+.ls { background: var(--the); border-radius: 14px; padding: 12px 14px; }
+.ls-dau { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.ls-dau span { font-size: 13px; color: var(--mo); text-align: right; }
+.ls ul { margin: 6px 0 0; padding-left: 18px; font-size: 14.5px; line-height: 1.5; }
+.ls s { color: var(--mo); }
