@@ -1,0 +1,237 @@
+// Lớp lưu trữ dữ liệu.
+// - Chế độ "firebase": dữ liệu chung trên Firestore, đăng nhập bằng Google.
+// - Chế độ "demo": dữ liệu lưu trên trình duyệt này (khi chưa dán cấu hình Firebase).
+import { firebaseConfig } from './config.js';
+
+const FB = 'https://www.gstatic.com/firebasejs/13.3.0/';
+const DEMO_KEY = 'naia-lich-demo-v1';
+
+export const DEFAULT_TEAMS = [
+  { id: 'sale', name: 'Sale online', order: 1, minStaff: 1, color: '#2e7bbf' },
+  { id: 'mkt', name: 'Marketing', order: 2, minStaff: 1, color: '#8e5bb5' },
+  { id: 'spa', name: 'Spa', order: 3, minStaff: 2, color: '#c2577a' },
+  { id: 'bep', name: 'Bếp', order: 4, minStaff: 2, color: '#d9822b' },
+  { id: 'letan', name: 'Lễ Tân', order: 5, minStaff: 2, color: '#0f7c80' },
+  { id: 'hk', name: 'Housekeeping', order: 6, minStaff: 2, color: '#5c8a3a' }
+];
+export const DEFAULT_CFG = { annual: 12, presets: ['06:00-14:00', '08:00-16:00', '09:00-17:00', '14:00-22:00', '22:00-06:00'] };
+
+const DEMO_STAFF = [
+  { id: 'd1', name: 'Lan', teamId: 'letan', position: 'Lễ tân', order: 1, active: true, isManager: true, email: '' },
+  { id: 'd2', name: 'Minh', teamId: 'letan', position: 'Lễ tân', order: 2, active: true, email: '' },
+  { id: 'd3', name: 'Hoa', teamId: 'hk', position: 'Buồng phòng', order: 3, active: true, email: '' },
+  { id: 'd4', name: 'Tuấn', teamId: 'bep', position: 'Đầu bếp', order: 4, active: true, email: '' },
+  { id: 'd5', name: 'Vy', teamId: 'spa', position: 'Kỹ thuật viên', order: 5, active: true, email: '' },
+  { id: 'd6', name: 'Nam', teamId: 'sale', position: 'Sale', order: 6, active: true, email: '' }
+];
+
+const clone = o => JSON.parse(JSON.stringify(o));
+export const lower = s => String(s || '').trim().toLowerCase();
+
+export const store = {
+  mode: firebaseConfig ? 'firebase' : 'demo',
+  auth: { state: 'loading', email: '', name: '' }, // loading | signedout | setup | noaccess | ok | error
+  error: '',
+  isMgr: false,
+  meId: null,
+  ready: false,
+  data: { teams: [], staff: [], leaves: [], swaps: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {} },
+  demoAs: 'mgr'
+};
+
+let onChange = () => {};
+let fb = null; // các hàm Firebase sau khi tải
+let unsubs = [];
+let unsubMonth = null;
+let monthWatched = null;
+let writeQ = Promise.resolve();
+
+function changed() { computeMe(); onChange(); }
+
+function computeMe() {
+  const d = store.data;
+  if (store.mode === 'demo') {
+    store.isMgr = store.demoAs === 'mgr';
+    store.meId = store.demoAs === 'mgr' ? (d.staff.find(s => s.isManager) || {}).id || null : store.demoAs;
+    return;
+  }
+  const em = lower(store.auth.email);
+  const me = d.staff.find(s => lower(s.email) === em);
+  store.meId = me ? me.id : null;
+  store.isMgr = !!(d.access && (d.access.managers || []).map(lower).includes(em));
+}
+
+/* ------------------------- khởi động ------------------------- */
+export async function init(cb) {
+  onChange = cb;
+  if (store.mode === 'demo') { loadDemo(); store.auth.state = 'ok'; store.ready = true; changed(); return; }
+  try {
+    const [appM, authM, fsM] = await Promise.all([
+      import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
+    ]);
+    const app = appM.initializeApp(firebaseConfig);
+    fb = { ...authM, ...fsM, auth: authM.getAuth(app), db: fsM.getFirestore(app) };
+  } catch (e) {
+    store.auth.state = 'error'; store.error = 'Không tải được Firebase. Kiểm tra mạng hoặc cấu hình trong js/config.js.'; changed(); return;
+  }
+  fb.onAuthStateChanged(fb.auth, async u => {
+    stopAll();
+    if (!u) { store.auth = { state: 'signedout', email: '', name: '' }; changed(); return; }
+    store.auth = { state: 'loading', email: u.email || '', name: u.displayName || '' };
+    changed();
+    let acc;
+    try { acc = await fb.getDoc(fb.doc(fb.db, 'config', 'access')); }
+    catch (e) {
+      if (e.code === 'permission-denied') { store.auth.state = 'noaccess'; changed(); return; }
+      store.auth.state = 'error'; store.error = 'Không đọc được dữ liệu: ' + (e.code || e.message); changed(); return;
+    }
+    if (!acc.exists()) { store.auth.state = 'setup'; changed(); return; }
+    const a = acc.data();
+    const em = lower(u.email);
+    if (![...(a.emails || []), ...(a.managers || [])].map(lower).includes(em)) { store.auth.state = 'noaccess'; changed(); return; }
+    store.data.access = a;
+    store.auth.state = 'ok';
+    subscribeAll();
+    changed();
+  });
+}
+
+function subscribeAll() {
+  const { db, collection, doc, onSnapshot, query, orderBy, limit } = fb;
+  const err = e => { console.warn(e); store.error = 'Mất kết nối dữ liệu (' + (e.code || '') + ')'; changed(); };
+  const col = name => onSnapshot(collection(db, name), s => { store.data[name] = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady(name); changed(); }, err);
+  unsubs.push(col('teams'), col('staff'), col('leaves'), col('swaps'));
+  unsubs.push(onSnapshot(query(collection(db, 'notifs'), orderBy('createdAt', 'desc'), limit(150)), s => {
+    store.data.notifs = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady('notifs'); changed();
+  }, err));
+  unsubs.push(onSnapshot(doc(db, 'config', 'main'), s => { store.data.cfg = { ...DEFAULT_CFG, ...(s.exists() ? s.data() : {}) }; changed(); }, err));
+  unsubs.push(onSnapshot(doc(db, 'config', 'access'), s => { if (s.exists()) { store.data.access = s.data(); changed(); } }, err));
+  if (monthWatched) { const m = monthWatched; monthWatched = null; watchMonth(m); }
+}
+const loaded = new Set();
+function markReady(n) { loaded.add(n); if (['teams', 'staff', 'leaves'].every(x => loaded.has(x))) store.ready = true; }
+
+function stopAll() { unsubs.forEach(f => f()); unsubs = []; if (unsubMonth) unsubMonth(); unsubMonth = null; loaded.clear(); store.ready = false; }
+
+export function watchMonth(ym) {
+  if (store.mode === 'demo') return;
+  if (monthWatched === ym && unsubMonth) return;
+  monthWatched = ym;
+  if (!fb || store.auth.state !== 'ok') return;
+  if (unsubMonth) unsubMonth();
+  unsubMonth = fb.onSnapshot(fb.doc(fb.db, 'sched', ym), s => {
+    store.data.sched[ym] = s.exists() ? clone(s.data().cells || {}) : {}; changed();
+  }, e => console.warn(e));
+}
+
+/* ------------------------- đăng nhập ------------------------- */
+export async function signIn() {
+  const p = new fb.GoogleAuthProvider();
+  p.setCustomParameters({ prompt: 'select_account' });
+  try { await fb.signInWithPopup(fb.auth, p); }
+  catch (e) {
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') await fb.signInWithRedirect(fb.auth, p);
+    else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') throw e;
+  }
+}
+export function signOut() { if (fb) fb.signOut(fb.auth); }
+
+// Người đầu tiên đăng nhập khi chưa có dữ liệu sẽ trở thành quản lý.
+export async function setupFirst(myName) {
+  const em = lower(store.auth.email);
+  const { db, doc, setDoc, writeBatch } = fb;
+  await setDoc(doc(db, 'config', 'access'), { owner: em, managers: [em], emails: [em] });
+  const b = writeBatch(db);
+  DEFAULT_TEAMS.forEach(t => { const { id, ...x } = t; b.set(doc(db, 'teams', id), x); });
+  b.set(doc(db, 'config', 'main'), DEFAULT_CFG);
+  b.set(doc(db, 'staff', 'u' + Date.now().toString(36)), { name: myName || store.auth.name || em, email: em, teamId: 'letan', position: 'Quản lý', order: 1, active: true, isManager: true });
+  await b.commit();
+  store.auth.state = 'loading'; changed();
+  // tải lại trạng thái đăng nhập để vào app
+  location.reload();
+}
+
+/* ------------------------- ghi dữ liệu ------------------------- */
+function q(fn) {
+  writeQ = writeQ.then(fn).catch(e => {
+    console.warn(e);
+    onError(e && e.code === 'permission-denied' ? 'Bạn không có quyền thay đổi mục này' : 'Lưu chưa được, vui lòng thử lại');
+  });
+  return writeQ;
+}
+let onError = () => {};
+export function setErrorHandler(f) { onError = f; }
+
+function localUpsert(col, obj) {
+  const arr = store.data[col]; const i = arr.findIndex(x => x.id === obj.id);
+  if (i >= 0) arr[i] = obj; else arr.push(obj);
+}
+
+export function put(col, obj) {
+  localUpsert(col, obj); changed();
+  if (store.mode === 'demo') return saveDemo();
+  const { id, ...body } = obj;
+  return q(() => fb.setDoc(fb.doc(fb.db, col, id), body));
+}
+export function del(col, id) {
+  store.data[col] = store.data[col].filter(x => x.id !== id); changed();
+  if (store.mode === 'demo') return saveDemo();
+  return q(() => fb.deleteDoc(fb.doc(fb.db, col, id)));
+}
+export function setCfg(c) {
+  store.data.cfg = { ...store.data.cfg, ...c }; changed();
+  if (store.mode === 'demo') return saveDemo();
+  const body = clone(store.data.cfg);
+  return q(() => fb.setDoc(fb.doc(fb.db, 'config', 'main'), body));
+}
+export function setMonth(ym, cells) {
+  store.data.sched[ym] = cells; changed();
+  if (store.mode === 'demo') return saveDemo();
+  const body = { cells: clone(cells) };
+  return q(() => fb.setDoc(fb.doc(fb.db, 'sched', ym), body));
+}
+export async function getMonth(ym) {
+  if (store.mode === 'demo' || ym === monthWatched) return clone(store.data.sched[ym] || {});
+  const s = await fb.getDoc(fb.doc(fb.db, 'sched', ym));
+  return s.exists() ? clone(s.data().cells || {}) : {};
+}
+// Cập nhật danh sách email được vào app theo danh sách nhân sự.
+export function syncAccess() {
+  if (store.mode === 'demo' || !store.isMgr) return;
+  const a = store.data.access || {};
+  const act = store.data.staff.filter(s => s.active !== false && s.email);
+  const emails = [...new Set(act.map(s => lower(s.email)))];
+  const managers = [...new Set([lower(a.owner), ...act.filter(s => s.isManager).map(s => lower(s.email))].filter(Boolean))];
+  const body = { owner: a.owner || '', emails, managers };
+  store.data.access = body;
+  return q(() => fb.setDoc(fb.doc(fb.db, 'config', 'access'), body));
+}
+
+/* ------------------------- thông báo ------------------------- */
+// to: id nhân viên, hoặc 'mgr' (tất cả quản lý), hoặc 'all'
+export function notify(to, text, view) {
+  if (!to) return;
+  const n = { id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), to, text, view: view || '', createdAt: new Date().toISOString(), by: store.meId || '' };
+  store.data.notifs.unshift(n);
+  if (store.data.notifs.length > 150) store.data.notifs.length = 150;
+  changed();
+  if (store.mode === 'demo') return saveDemo();
+  const { id, ...body } = n;
+  return q(() => fb.setDoc(fb.doc(fb.db, 'notifs', id), body));
+}
+
+/* ------------------------- chế độ dùng thử ------------------------- */
+function loadDemo() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) {}
+  const d = store.data;
+  if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || 'mgr'; }
+  if (!d.teams.length) d.teams = clone(DEFAULT_TEAMS);
+  if (!d.staff.length) d.staff = clone(DEMO_STAFF);
+}
+function saveDemo() {
+  const d = store.data;
+  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
+}
+export function setDemoAs(v) { store.demoAs = v; saveDemo(); changed(); }
+export function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch (e) {} location.reload(); }

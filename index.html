@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f4c5c">
+<title>Lịch làm việc Naia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div>
+      <h1>Lịch làm việc Naia Hội An</h1>
+      <p>Xếp ca theo giờ, xem lịch theo team, xin nghỉ và đổi ca</p>
+    </div>
+    <div id="who" class="who"></div>
+  </div>
+  <nav id="nav" hidden>
+    <a href="#lich">Lịch tháng</a>
+    <a href="#canhan">Lịch cá nhân</a>
+    <a href="#nghi">Nghỉ phép</a>
+    <a href="#doica">Đổi ca</a>
+    <a href="#nhansu">Nhân sự</a>
+    <a href="#thongbao">Thông báo</a>
+  </nav>
+</header>
+<main id="main"><p class="note">Đang tải…</p></main>
+
+<dialog id="dlg"><p id="dlgMsg"></p><div class="acts end"><button id="dlgNo">Huỷ</button><button id="dlgYes" class="pri">Đồng ý</button></div></dialog>
+
+<dialog id="cpy"><p style="margin-top:0">Bấm <b>Sao chép</b> rồi dán vào Zalo hoặc email.</p><textarea id="cpyTxt" class="copy" readonly></textarea><div class="acts end"><button id="cpyClose">Đóng</button><button id="cpyGo" class="pri">Sao chép</button></div></dialog>
+
+<dialog id="cell">
+  <form id="cellForm" class="form">
+    <h2 class="h3" id="cellTitle"></h2>
+    <div><span class="lbl">Mẫu giờ hay dùng</span><div id="cellPre" class="acts"></div></div>
+    <div class="row2">
+      <div><label for="cellA">Bắt đầu</label><input id="cellA" type="time" step="900"></div>
+      <div><label for="cellB">Kết thúc</label><input id="cellB" type="time" step="900"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="cellWeek"> Áp dụng cho cùng thứ này trong cả tháng</label>
+    <div class="acts">
+      <button type="submit" class="pri">Lưu ca</button>
+      <button type="button" id="cellOff">Nghỉ tuần</button>
+      <button type="button" id="cellClear">Xoá ô</button>
+      <button type="button" id="cellCancel">Huỷ</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

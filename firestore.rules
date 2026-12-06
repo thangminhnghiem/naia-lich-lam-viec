@@ -1,0 +1,58 @@
+rules_version = '2';
+// Quy tắc bảo mật cho app Lịch làm việc Naia.
+// Dán toàn bộ file này vào Firebase Console > Firestore Database > Rules, rồi bấm Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function em() { return request.auth.token.email.lower(); }
+    function acc() { return get(/databases/$(database)/documents/config/access).data; }
+    function isMgr() { return signedIn() && em() in acc().managers; }
+    function isMember() { return signedIn() && (em() in acc().emails || em() in acc().managers); }
+
+    // Danh sách email được vào app và danh sách quản lý.
+    match /config/access {
+      allow get: if signedIn() && (resource == null || em() in resource.data.emails || em() in resource.data.managers);
+      // Người đầu tiên (khi chưa có dữ liệu) tự trở thành quản lý.
+      allow create: if signedIn() && !exists(/databases/$(database)/documents/config/access)
+        && request.resource.data.owner == em()
+        && request.resource.data.managers == [em()]
+        && request.resource.data.emails == [em()];
+      allow update: if isMgr() && request.resource.data.owner == resource.data.owner;
+      allow delete: if false;
+    }
+
+    // Cài đặt chung
+    match /config/main {
+      allow read: if isMember();
+      allow write: if isMgr();
+    }
+
+    // Team, nhân sự, lịch tháng: mọi người xem, chỉ quản lý sửa.
+    match /teams/{id} { allow read: if isMember(); allow write: if isMgr(); }
+    match /staff/{id} { allow read: if isMember(); allow write: if isMgr(); }
+    match /sched/{month} { allow read: if isMember(); allow write: if isMgr(); }
+
+    // Đơn nghỉ và yêu cầu đổi ca: nhân viên tạo đơn của mình, chỉ quản lý duyệt.
+    match /leaves/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.status == 'cho'
+        && (isMgr() || request.resource.data.byEmail == em());
+      allow update: if isMgr();
+      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em() && resource.data.status == 'cho');
+    }
+    match /swaps/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.status == 'cho'
+        && (isMgr() || request.resource.data.byEmail == em());
+      allow update: if isMgr();
+      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em() && resource.data.status == 'cho');
+    }
+
+    // Thông báo trong app
+    match /notifs/{id} {
+      allow read, create: if isMember();
+      allow update, delete: if isMgr();
+    }
+  }
+}
