@@ -52,8 +52,24 @@ service cloud.firestore {
     // Bình luận dưới đơn nghỉ / đổi ca: ai trong app cũng viết được, chỉ người viết hoặc quản lý xoá.
     match /comments/{id} {
       allow read: if isMember();
-      allow create: if isMember() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+      allow create: if isMember() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && (request.resource.data.byMgr == false || isMgr());
       allow update: if false;
+      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em());
+    }
+
+    // Ghi chú theo ngày trên lịch (ví dụ "Đoàn khách 20 người"): mọi người xem, quản lý ghi.
+    match /notes/{id} {
+      allow read: if isMember();
+      allow write: if isMgr();
+    }
+
+    // Bảng tin: ai cũng đăng được, chỉ quản lý ghim/bỏ ghim.
+    match /posts/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+        && ((request.resource.data.byMgr == false && request.resource.data.pinned == false) || isMgr());
+      allow update: if isMgr();
       allow delete: if isMgr() || (isMember() && resource.data.byEmail == em());
     }
 

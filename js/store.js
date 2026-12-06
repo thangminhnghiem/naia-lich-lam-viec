@@ -35,7 +35,7 @@ export const store = {
   isMgr: false,
   meId: null,
   ready: false,
-  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {} },
+  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {} },
   demoAs: 'mgr'
 };
 
@@ -100,7 +100,7 @@ function subscribeAll() {
   const { db, collection, doc, onSnapshot, query, orderBy, limit } = fb;
   const err = e => { console.warn(e); store.error = 'Mất kết nối dữ liệu (' + (e.code || '') + ')'; changed(); };
   const col = name => onSnapshot(collection(db, name), s => { store.data[name] = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady(name); changed(); }, err);
-  unsubs.push(col('teams'), col('staff'), col('leaves'), col('swaps'), col('comments'));
+  unsubs.push(col('teams'), col('staff'), col('leaves'), col('swaps'), col('comments'), col('notes'), col('posts'));
   unsubs.push(onSnapshot(query(collection(db, 'notifs'), orderBy('createdAt', 'desc'), limit(150)), s => {
     store.data.notifs = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady('notifs'); changed();
   }, err));
@@ -225,13 +225,13 @@ function loadDemo() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) {}
   const d = store.data;
-  if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || 'mgr'; }
+  if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notes: o.notes || [], posts: o.posts || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || 'mgr'; }
   if (!d.teams.length) d.teams = clone(DEFAULT_TEAMS);
   if (!d.staff.length) d.staff = clone(DEMO_STAFF);
 }
 function saveDemo() {
   const d = store.data;
-  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
+  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notes: d.notes, posts: d.posts, notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
 }
 export function setDemoAs(v) { store.demoAs = v; saveDemo(); changed(); }
 export function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch (e) {} location.reload(); }
