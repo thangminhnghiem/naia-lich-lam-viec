@@ -981,3 +981,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 
 init(() => { render(); pushNew(); if (cmtOpen) refreshComments(); checkShiftSoon(); });
 watchMonth(UI.month);
+
+/* Máy tính: lăn chuột dọc trên dải ngày / dải team thì cuộn ngang */
+document.addEventListener('wheel', e => {
+  const k = e.target.closest('.dai-ngay, .ke-ngang'); if (!k || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (k.scrollWidth <= k.clientWidth) return;
+  k.scrollLeft += e.deltaY; e.preventDefault();
+}, { passive: false });

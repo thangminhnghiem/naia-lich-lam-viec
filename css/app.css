@@ -475,3 +475,12 @@ body { font-size: 17px; }
 @media (prefers-color-scheme: dark) { .lt-nhan { color: #f0a840; } }
 .hom-nay .le.lt { display: block; width: fit-content; color: #b26a00; font-size: 15px; }
 @media (prefers-color-scheme: dark) { .hom-nay .le.lt { color: #f0a840; } }
+
+/* Máy tính (dùng chuột): hiện thanh trượt ngang mảnh để kéo */
+@media (hover: hover) and (pointer: fine) {
+  .dai-ngay, .ke-ngang, .co-ve, .bang { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--mo) 55%, transparent) transparent; }
+  .dai-ngay, .ke-ngang { padding-bottom: 10px; }
+  .dai-ngay::-webkit-scrollbar, .ke-ngang::-webkit-scrollbar, .co-ve::-webkit-scrollbar, .bang::-webkit-scrollbar { display: block; height: 8px; }
+  .dai-ngay::-webkit-scrollbar-thumb, .ke-ngang::-webkit-scrollbar-thumb, .co-ve::-webkit-scrollbar-thumb, .bang::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--mo) 55%, transparent); border-radius: 8px; }
+  .dai-ngay::-webkit-scrollbar-track, .ke-ngang::-webkit-scrollbar-track, .co-ve::-webkit-scrollbar-track, .bang::-webkit-scrollbar-track { background: transparent; }
+}
