@@ -376,7 +376,7 @@ function vThang() {
   const mn = D().notes.filter(n => n.date.startsWith(ym) && (!n.teamId || !UI.team || n.teamId === UI.team)).sort((a, b) => a.date.localeCompare(b.date));
   if (mn.length) h += `<div class="dau-nhom" style="margin-top:4px"><h2>Ghi chú tháng</h2></div><div class="ds">${mn.map(n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div'; return `<${tag} class="dong" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ngayO(n.date)}<div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${t ? esc(t.name) : 'Tất cả'}</span></div></${tag}>`; }).join('')}</div>`;
   if (hols.length) h += `<p class="ghi" style="margin:0 2px 8px"><b>Ngày lễ:</b> ${hols.map(([k, v]) => `${Number(k.slice(8))}/${Number(k.slice(5, 7))} ${esc(v)}`).join(' · ')}</p>`;
-  h += `<div class="hang-nut">${store.isMgr ? '<button class="nut-phu" data-a="repeat">Lặp tuần cuối tháng trước</button><button class="nut-phu" data-a="announce">Báo mọi người: lịch đã xong</button><button class="nut-phu" data-addnote="">+ Ghi chú ngày</button>' : ''}<button class="nut-phu" data-a="copyall">Gửi lịch qua Zalo</button></div>`;
+  if (store.isMgr) h += `<div class="hang-nut"><button class="nut-phu" data-a="repeat">Lặp tuần cuối tháng trước</button><button class="nut-phu" data-a="announce">Báo mọi người: lịch đã xong</button><button class="nut-phu" data-addnote="">+ Ghi chú ngày</button><button class="nut-phu" data-a="copyall">Gửi lịch qua Zalo</button></div>`;
   return h;
 }
 
@@ -784,8 +784,8 @@ document.addEventListener('click', async e => {
     case 'logs': sheetLogs(); return;
     case 'repeat': repeatWeek(); return;
     case 'announce': notify('all', `Lịch làm việc ${ymLabel(UI.month).toLowerCase()} đã được cập nhật. Mọi người vào xem nhé.`, 'toi'); toast('Đã báo cho mọi người'); return;
-    case 'copyall': shareText(activeStaff().filter(p => !UI.team || p.teamId === UI.team).map(textFor).join('\n\n')); return;
-    case 'copyme': { const p = staffById(store.meId); if (p) shareText(textFor(p)); return; }
+    case 'copyall': if (!store.isMgr) return; shareText(activeStaff().filter(p => !UI.team || p.teamId === UI.team).map(textFor).join('\n\n')); return;
+    case 'copyme': { if (!store.isMgr) return; const p = staffById(store.meId); if (p) shareText(textFor(p)); return; }
     case 'copy': { const x = $('#cpyTxt').value; navigator.clipboard.writeText(x).then(() => toast('Đã sao chép')).catch(() => { $('#cpyTxt').select(); toast('Hãy bôi đen rồi sao chép'); }); return; }
     case 'share': navigator.share({ text: $('#cpyTxt').value }).catch(() => {}); return;
     case 'perm': try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Đã bật thông báo' : 'Trình duyệt chưa cho phép thông báo'); } catch (x) { toast('Trình duyệt này chưa hỗ trợ'); } render(); return;
