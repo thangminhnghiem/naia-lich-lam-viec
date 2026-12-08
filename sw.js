@@ -1,6 +1,6 @@
-// Service worker: lưu sẵn giao diện để app mở nhanh và mở được khi mạng yếu.
+// Service worker: lưu sẵn giao diện trong máy để app mở ngay, kể cả khi mạng yếu (ưu tiên bản đã lưu).
 // Dữ liệu lịch KHÔNG lưu ở đây. Mỗi lần sửa app: tăng PHIEN_BAN để điện thoại tải bản mới.
-const PHIEN_BAN = 'naia-lich-v31';
+const PHIEN_BAN = 'naia-lich-v32';
 const TEP = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/config.js', 'js/holidays.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -14,8 +14,11 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return; // Firebase, font: để trình duyệt tự xử lý
-  // Lấy bản mới trên mạng trước, mất mạng thì dùng bản đã lưu.
-  const moi = e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request.url, { cache: 'no-cache' });
-  e.respondWith(moi.then(r => { const b = r.clone(); caches.open(PHIEN_BAN).then(c => c.put(e.request, b)); return r; })
-    .catch(() => caches.match(e.request, { ignoreSearch: true })));
+  // Mở app: lấy ngay bản đã lưu trong máy (không chờ mạng) -> mở gần như tức thì.
+  // Bản mới đến khi PHIEN_BAN đổi: trình duyệt tự tải sw.js mới, cài lại, rồi app tự tải lại.
+  const key = e.request.mode === 'navigate' ? 'index.html' : e.request;
+  e.respondWith(caches.match(key, { ignoreSearch: true }).then(c => c || fetch(e.request).then(r => {
+    if (r.ok) { const b = r.clone(); caches.open(PHIEN_BAN).then(x => x.put(e.request, b)); }
+    return r;
+  })));
 });

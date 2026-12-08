@@ -977,7 +977,16 @@ document.addEventListener('submit', async e => {
 });
 window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
 window.addEventListener('scroll', () => document.body.classList.toggle('da-cuon', window.scrollY > 30), { passive: true });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const coSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  // Có bản app mới: tải lại khi không đang nhập dở (không có bảng nào đang mở), hoặc lần sau mở lại app
+  let canTai = false;
+  const taiLai = () => { if (!canTai) return; if (document.querySelector('dialog[open]') && !document.hidden) return; canTai = false; location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!coSW) return; canTai = true; taiLai(); });
+  document.addEventListener('visibilitychange', taiLai);
+  document.addEventListener('close', taiLai, true);
+}
 
 init(() => { render(); pushNew(); if (cmtOpen) refreshComments(); checkShiftSoon(); });
 watchMonth(UI.month);
