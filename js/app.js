@@ -420,6 +420,7 @@ function swapLines(w) {
   if (w.db !== w.da) r.push(`${fmtDs(w.db)}: ${nameOf(w.a)} (${nm(w.a, w.db)}) ⇄ ${nameOf(w.b)} (${nm(w.b, w.db)})`);
   return r;
 }
+const khacTeam = w => { const a = staffById(w.a), b = staffById(w.b); return a && b && a.teamId !== b.teamId ? `Khác team: ${a.name} (${teamOf(a.teamId) ? teamOf(a.teamId).name : '?'}) ⇄ ${b.name} (${teamOf(b.teamId) ? teamOf(b.teamId).name : '?'})` : ''; };
 function vDoiCa() {
   let h = donTabs('doica') + `<button class="nut-chinh ca-dong" data-a="xindoi" style="margin:4px 0 6px">+ Xin đổi ca</button><p class="ghi" style="margin:0 2px 14px">Đổi cùng một ngày: hai người đổi ca cho nhau. Khác ngày: đổi lịch của cả hai ngày. Admin xác nhận thì lịch tự cập nhật.</p>`;
   const list = visibleSwaps().sort((a, b) => (a.status === 'cho' ? 0 : 1) - (b.status === 'cho' ? 0 : 1) || String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -427,6 +428,7 @@ function vDoiCa() {
   for (const w of list.slice(0, 40)) {
     h += `<div class="don"><div class="tren">${avt(staffById(w.a))}<div class="giua"><b>${esc(nameOf(w.a))} ⇄ ${esc(nameOf(w.b))}</b><span>${esc(fmtD(w.da))}${w.db !== w.da ? ' và ' + esc(fmtD(w.db)) : ''}</span></div><span class="nhan n-${esc(w.status)}">${esc(ST[w.status] || w.status)}</span></div>
 ${w.status === 'cho' ? swapLines(w).map(x => `<div class="dong-phu">${esc(x)}</div>`).join('') : ''}
+${w.status === 'cho' && khacTeam(w) ? `<div class="dong-phu cam">${esc(khacTeam(w))}</div>` : ''}
 ${w.reason ? `<div class="dong-phu">“${esc(w.reason)}”</div>` : ''}
 ${w.note ? `<div class="dong-phu ${w.status === 'tuchoi' ? 'do' : ''}">${w.status === 'tuchoi' ? 'Lý do từ chối' : 'Admin'}: ${esc(w.note)}</div>` : ''}
 <div class="hang-nut">${cmtBtn('swaps', w.id)}${store.isMgr && w.status === 'cho' ? `<button class="nut-phu nut-xanh" data-swok="${esc(w.id)}">Xác nhận đổi</button><button class="nut-phu do" data-swno="${esc(w.id)}">Từ chối</button>` : ''}${store.isMgr || w.status === 'cho' ? `<button class="nut-phu nho do" data-swdel="${esc(w.id)}">${store.isMgr ? 'Xoá' : 'Huỷ'}</button>` : ''}</div></div>`;
@@ -525,7 +527,7 @@ function sheetSwap() {
 <button class="nut-chinh ca-dong" type="submit">Gửi yêu cầu</button></form>`);
   updSwapPrev();
 }
-function updSwapPrev() { const el = $('#wPrev'); if (!el) return; const w = { a: $('#wA').value, b: $('#wB').value, da: $('#wDa').value, db: $('#wDb').value }; if (!w.da || !w.db || w.a === w.b) { el.textContent = ''; return; } el.innerHTML = swapLines(w).map(esc).join('<br>'); }
+function updSwapPrev() { const el = $('#wPrev'); if (!el) return; const w = { a: $('#wA').value, b: $('#wB').value, da: $('#wDa').value, db: $('#wDb').value }; if (!w.da || !w.db || w.a === w.b) { el.textContent = ''; return; } el.innerHTML = swapLines(w).concat(khacTeam(w) ? [khacTeam(w)] : []).map(esc).join('<br>'); }
 
 function sheetCell(sid, ds) {
   const cur = codeOn(sid, ds), ps = parseShifts(cur), lv = (leaveMap()[sid] || {})[ds];

@@ -222,6 +222,8 @@ table.g { border-collapse: separate; border-spacing: 0; font-size: 11px; }
 .don .khoang { font-family: var(--so); font-size: 18px; font-weight: 700; margin: 10px 0 2px; }
 .don .dong-phu { font-size: 14px; color: var(--mo); margin-top: 4px; }
 .don .dong-phu.do { color: var(--gap); font-weight: 600; }
+.don .dong-phu.cam { color: #b26a00; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .don .dong-phu.cam { color: #f0a840; } }
 .nhan { font-size: 12.5px; font-weight: 650; padding: 4px 9px; border-radius: 8px; white-space: nowrap; }
 .n-cho { background: color-mix(in srgb, #ff9f0a 18%, transparent); color: color-mix(in srgb, #ff9f0a 55%, var(--chu)); }
 .n-duyet { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
