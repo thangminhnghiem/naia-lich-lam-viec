@@ -301,7 +301,8 @@ function teamChips() {
 }
 function vLich() {
   if (!UI.teamInit) { UI.teamInit = true; const me = staffById(store.meId); if (!store.isMgr && me && teamOf(me.teamId)) UI.team = me.teamId; } // nhân viên: mặc định xem team mình
-  let h = `<div class="phan-doan" role="group" aria-label="Kiểu xem"><button class="${UI.lichMode === 'ngay' ? 'chon' : ''}" data-mode="ngay">Theo ngày</button><button class="${UI.lichMode === 'thang' ? 'chon' : ''}" data-mode="thang">Cả tháng</button></div>`;
+  if (!store.isMgr) UI.lichMode = 'thang'; // nhân viên: chỉ xem Cả tháng, không có Theo ngày
+  let h = store.isMgr ? `<div class="phan-doan" role="group" aria-label="Kiểu xem"><button class="${UI.lichMode === 'ngay' ? 'chon' : ''}" data-mode="ngay">Theo ngày</button><button class="${UI.lichMode === 'thang' ? 'chon' : ''}" data-mode="thang">Cả tháng</button></div>` : '';
   h += teamChips();
   return h + (UI.lichMode === 'thang' ? vThang() : vNgay());
 }

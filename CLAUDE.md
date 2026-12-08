@@ -10,4 +10,4 @@
 - Naia không phải khách sạn: đừng dùng chữ "khách sạn" trong app. Vai trò quản lý hiển thị là "Admin" trong app (code vẫn dùng isMgr/isManager, "mgr").
 - Không chia ca sáng/chiều/tối: mọi ngày đi làm cùng một màu (.t-lam).
 - Màn đầu (chế độ dùng thử): nhân viên chọn tên mình rồi nhập PIN 4 số (mặc định 0000, chỉ Admin đổi; staff.pinHash = SHA-256). store.demoAs = staffId, nhớ trên máy; "Đổi tài khoản" trong sheet Tài khoản. Khi nối Firebase cần quyết lại cách đăng nhập (chọn tên không có bảo mật).
-- Nhân viên (không phải Admin): menu chỉ Của tôi / Lịch / Bảng tin; "Đơn của tôi" nằm trong Của tôi; không có nút Zalo (cả "Gửi lịch qua Zalo" ở Cả tháng — chỉ Admin); sheet Tài khoản chỉ tên + Đổi tài khoản; hướng dẫn cài app hiện 1 lần sau khi đăng nhập (localStorage naia-da-huong-dan).
+- Nhân viên (không phải Admin): menu chỉ Của tôi / Lịch / Bảng tin; Lịch chỉ có Cả tháng (không có Theo ngày); "Đơn của tôi" nằm trong Của tôi; không có nút Zalo (cả "Gửi lịch qua Zalo" ở Cả tháng — chỉ Admin); sheet Tài khoản chỉ tên + Đổi tài khoản; hướng dẫn cài app hiện 1 lần sau khi đăng nhập (localStorage naia-da-huong-dan).
