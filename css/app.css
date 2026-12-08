@@ -458,3 +458,8 @@ body { font-size: 17px; }
 .nhan { font-size: 13.5px; }
 @media (prefers-color-scheme: dark) { .nut-lon button { background: color-mix(in srgb, var(--chinh) 12%, #2c2c2e); box-shadow: none; } }
 .gc-nho { white-space: normal !important; overflow: visible !important; }
+.tk-gon { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 18px; }
+.tk-gon .avt { width: 64px; height: 64px; font-size: 22px; }
+.tk-gon b { font-size: 22px; }
+.buoc { margin: 0 0 16px; padding-left: 22px; font-size: 17px; line-height: 1.6; }
+.dong .nhan + .mui { margin-left: 4px; }
