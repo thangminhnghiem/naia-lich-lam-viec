@@ -134,7 +134,6 @@ function render() {
   badge($('#soDon'), store.isMgr ? D().leaves.filter(l => l.status === 'cho').length + D().swaps.filter(w => w.status === 'cho').length : 0);
   $('#chamTb').hidden = !unread() || v === 'thongbao';
   let h = '';
-  if (store.mode === 'demo') h += `<p class="bao"><b>Dùng thử</b> · dữ liệu chỉ lưu trên máy này (chưa nối Firebase).</p>`;
   if (store.error) h += `<p class="bao do">${esc(store.error)}</p>`;
   if (!store.ready) h += `<p class="trong">Đang tải dữ liệu…</p>`;
   if (store.mode === 'firebase' && !store.meId && !store.isMgr) h += `<p class="bao do">Gmail ${esc(store.auth.email)} chưa gắn với nhân viên nào. Nhờ Admin kiểm tra lại.</p>`;
@@ -149,6 +148,7 @@ function render() {
     UI.bangYm = UI.month;
   } else UI.bangYm = null;
   if (v === 'lich' && UI.lichMode === 'ngay') { const b = document.querySelector('.dai-ngay .chon'); if (b) b.parentElement.scrollLeft = b.offsetLeft - b.parentElement.clientWidth / 2 + b.clientWidth / 2; }
+  document.querySelectorAll('.ke-ngang').forEach(k => { const c = k.querySelector('.chon'); if (c && c.offsetLeft + c.offsetWidth > k.clientWidth) k.scrollLeft = c.offsetLeft - 16; });
   if (v === 'thongbao') markAllRead();
 }
 
@@ -215,41 +215,52 @@ async function pinDigit(k) {
 function loginAs(p) { PIN = null; closeSheet(); seen = null; setDemoAs(p.id); location.hash = '#toi'; toast(`Xin chào ${p.name}!`); }
 
 /* ======================= Của tôi ======================= */
+const ICON_NGHI = `<svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 0 1 17 0Z"/><path d="M12 12v7.5a1.8 1.8 0 0 1-3.6 0"/></svg>`;
+const ICON_DOI = `<svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13"/><path d="m14 6 3 3-3 3"/><path d="M20 15H7"/><path d="m10 12-3 3 3 3"/></svg>`;
 function vToi() {
   let h = '';
   const lm = leaveMap();
-  const pins = postsSorted().filter(x => x.pinned).slice(0, 3);
-  if (pins.length) h += `<div class="dau-nhom" style="margin-top:4px"><h2>Thông báo</h2><a class="xem" href="#tin">Bảng tin</a></div>${pins.map(x => `<a class="ghim-the" href="#tin">${ICON_PIN}<div class="giua"><b>${richText(x.text)}</b><span>${esc(x.by ? nameOf(x.by) : 'Admin')} · ${esc(ago(x.createdAt))}</span></div></a>`).join('')}`;
+  const me = staffById(store.meId);
+  // 1. Hôm nay (quan trọng nhất, luôn ở trên cùng)
+  if (me) {
+    const c = codeOn(me.id, todayS), lv = lm[me.id] && lm[me.id][todayS], t = teamOf(me.teamId);
+    const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>` : c === OFF ? `<div class="gio chu">Hôm nay nghỉ</div>` : `<div class="gio chu">Chưa có ca</div>`;
+    h += `<div class="hom-nay" style="margin-top:4px"><div class="nhan">Ca hôm nay của ${esc(me.name)}</div>${big}<div class="phu">${esc(t ? t.name : '')}${me.position ? ' · ' + esc(me.position) : ''}</div>${(n => n && n.left <= 180 ? `<span class="sap-ca">Vào ca sau ${n.left >= 60 ? Math.floor(n.left / 60) + ' giờ ' : ''}${n.left % 60 ? (n.left % 60) + ' phút' : ''}</span>` : '')(nextStart(me.id))}${HOL[todayS] ? `<span class="le">${esc(HOL[todayS])}</span>` : ''}</div>`;
+    const nt = notesFor(todayS, me.teamId); if (nt.length) h += `<div class="gc-ds" style="margin-top:10px">${nt.map(noteItem).join('')}</div>`;
+    // 2. Hai việc hay làm nhất: nút to, có hình
+    h += `<div class="nut-lon"><button data-a="xinnghi">${ICON_NGHI}<span>Xin nghỉ</span></button><button data-a="xindoi">${ICON_DOI}<span>Xin đổi ca</span></button></div>`;
+  }
+  // 3. Việc Admin cần xử lý
   if (store.isMgr) {
     const pl = D().leaves.filter(l => l.status === 'cho').length, ps = D().swaps.filter(w => w.status === 'cho').length;
     const sT = shortTeams(todayS, lm), sM = shortTeams(addD(todayS, 1), lm);
     const items = [];
-    if (pl) items.push(`<a class="dong" href="#nghi"><div class="giua"><b>${pl} đơn nghỉ chờ duyệt</b><span>Bấm để xem và duyệt</span></div><span class="mui">›</span></a>`);
-    if (ps) items.push(`<a class="dong" href="#doica"><div class="giua"><b>${ps} yêu cầu đổi ca</b><span>Chờ Admin xác nhận</span></div><span class="mui">›</span></a>`);
+    if (pl) items.push(`<a class="dong" href="#nghi"><div class="giua"><b>${pl} đơn xin nghỉ chờ duyệt</b><span>Bấm để xem và duyệt</span></div><span class="mui">›</span></a>`);
+    if (ps) items.push(`<a class="dong" href="#doica"><div class="giua"><b>${ps} đơn đổi ca chờ duyệt</b><span>Bấm để xem và duyệt</span></div><span class="mui">›</span></a>`);
     if (sT.length) items.push(`<button class="dong" data-goday="${todayS}"><div class="giua"><b class="do">Hôm nay thiếu người</b><span>${esc(sT.map(t => t.name).join(', '))}</span></div><span class="mui">›</span></button>`);
     if (sM.length) items.push(`<button class="dong" data-goday="${addD(todayS, 1)}"><div class="giua"><b class="do">Ngày mai thiếu người</b><span>${esc(sM.map(t => t.name).join(', '))}</span></div><span class="mui">›</span></button>`);
-    if (items.length) h += `<div class="dau-nhom" style="margin-top:${h ? 18 : 8}px"><h2>Cần xử lý</h2></div><div class="ds">${items.join('')}</div>`;
+    if (items.length) h += `<div class="dau-nhom" style="margin-top:${h ? 18 : 8}px"><h2>Admin cần xử lý</h2></div><div class="ds">${items.join('')}</div>`;
   }
-  const me = staffById(store.meId);
-  if (!me) return h + (store.isMgr ? `<p class="trong">Tài khoản Admin chưa gắn với nhân viên nào nên không có lịch riêng. Xem lịch cả team ở tab Lịch.</p>` : '');
-  const c = codeOn(me.id, todayS), lv = lm[me.id] && lm[me.id][todayS], t = teamOf(me.teamId);
-  const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>` : c === OFF ? `<div class="gio chu">Nghỉ tuần</div>` : `<div class="gio chu">Chưa xếp ca</div>`;
-  h += `<div class="hom-nay" style="margin-top:${h ? 18 : 4}px"><div class="nhan">Hôm nay · ${esc(me.name)}</div>${big}<div class="phu">${esc(t ? t.name : '')}${me.position ? ' · ' + esc(me.position) : ''}</div>${(n => n && n.left <= 180 ? `<span class="sap-ca">Vào ca sau ${n.left >= 60 ? Math.floor(n.left / 60) + ' giờ ' : ''}${n.left % 60 ? (n.left % 60) + ' phút' : ''}</span>` : '')(nextStart(me.id))}${HOL[todayS] ? `<span class="le">${esc(HOL[todayS])}</span>` : ''}</div>`;
-  const nt = notesFor(todayS, me.teamId); if (nt.length) h += `<div class="gc-ds" style="margin-top:10px">${nt.map(noteItem).join('')}</div>`;
+  // 4. Thông báo đã ghim
+  const pins = postsSorted().filter(x => x.pinned).slice(0, 2);
+  if (pins.length) h += `<div class="dau-nhom"><h2>Thông báo</h2><a class="xem" href="#tin">Xem tất cả</a></div>${pins.map(x => `<a class="ghim-the" href="#tin">${ICON_PIN}<div class="giua"><b>${richText(x.text)}</b><span>${esc(x.by ? nameOf(x.by) : 'Admin')} · ${esc(ago(x.createdAt))}</span></div></a>`).join('')}`;
+  if (!me) return h + (store.isMgr ? `<p class="trong">Tài khoản Admin chưa gắn với nhân viên nào nên không có lịch riêng. Xem lịch cả team ở mục Lịch.</p>` : '');
+  // 5. Tuần tới
   let rows = '';
   for (let k = 1; k <= 7; k++) {
     const ds = addD(todayS, k), cc = codeOn(me.id, ds), l2 = lm[me.id] && lm[me.id][ds];
     const gn = notesFor(ds, me.teamId).map(n => n.text).join(' · ');
-    rows += `<div class="dong">${ngayO(ds)}<div class="giua"><b>${k === 1 ? 'Ngày mai' : WDL[wdS(ds)]}</b><span>${esc(HOL[ds] || fmtD(ds))}</span>${gn ? `<span class="gc-nho">${ICON_GC}${esc(gn)}</span>` : ''}</div><div class="phai">${caPill(cc, l2)}</div></div>`;
+    rows += `<div class="dong">${ngayO(ds)}<div class="giua"><b>${k === 1 ? 'Ngày mai' : WDL[wdS(ds)]}</b>${HOL[ds] ? `<span class="do">${esc(HOL[ds])}</span>` : ''}${gn ? `<span class="gc-nho">${ICON_GC}${esc(gn)}</span>` : ''}</div><div class="phai">${caPill(cc, l2)}</div></div>`;
   }
-  h += `<div class="dau-nhom"><h2>7 ngày tới</h2><a class="xem" href="#doica">Xin đổi ca</a></div><div class="ds">${rows}</div>`;
+  h += `<div class="dau-nhom"><h2>7 ngày tới</h2></div><div class="ds">${rows}</div>`;
+  // 6. Cả tháng: một dòng tóm tắt + lịch
   const ym = UI.month, n = dim(ym), r = (D().sched[ym] || {})[me.id] || {};
   let work = 0, off = 0; for (let d = 1; d <= n; d++) { if (isWork(r[d])) work++; if (r[d] === OFF) off++; }
-  const yr = ym.slice(0, 4), rem = remain(me.id, yr), pend = D().leaves.filter(l => l.staffId === me.id && l.status === 'cho').length;
+  const yr = ym.slice(0, 4), rem = remain(me.id, yr);
   h += `<div class="dau-nhom"><h2>${ymLabel(ym)}</h2><span><button class="nut-phu nho" data-a="prev" aria-label="Tháng trước">‹</button> <button class="nut-phu nho" data-a="next" aria-label="Tháng sau">›</button></span></div>`;
-  h += `<div class="luoi-so"><div class="o-so"><b>${work}</b><span>ca làm</span></div><div class="o-so"><b>${off}</b><span>ngày nghỉ tuần</span></div><div class="o-so ${rem < 0 ? 'do' : ''}"><b>${rem}<small class="mo" style="font-size:16px">/${quota(me)}</small></b><span>ngày phép năm ${yr} còn lại</span></div><div class="o-so"><b>${pend}</b><span>đơn nghỉ đang chờ</span></div></div>`;
+  h += `<div class="tom-tat"><span><b>${work}</b> ngày làm</span><span><b>${off}</b> ngày nghỉ</span><span class="${rem < 0 ? 'do' : ''}"><b>${rem}</b> ngày phép còn</span></div>`;
   h += `<div style="margin-top:10px">${calFor(me.id)}</div>`;
-  h += `<div class="hang-nut"><button class="nut-phu" data-a="xinnghi">Xin nghỉ</button><button class="nut-phu" data-a="copyme">Gửi lịch qua Zalo</button></div>`;
+  h += `<div class="hang-nut"><button class="nut-phu" data-a="copyme">Gửi lịch của tôi qua Zalo</button></div>`;
   return h;
 }
 function calFor(sid) {
@@ -269,6 +280,7 @@ function teamChips() {
   return `<div class="ke-ngang"><button class="chip ${!UI.team ? 'chon' : ''}" data-team="">Tất cả</button>${teams().map(t => `<button class="chip ${UI.team === t.id ? 'chon' : ''}" data-team="${esc(t.id)}"><i style="background:${esc(t.color || '#888')}"></i>${esc(t.name)}</button>`).join('')}</div>`;
 }
 function vLich() {
+  if (!UI.teamInit) { UI.teamInit = true; const me = staffById(store.meId); if (!store.isMgr && me && teamOf(me.teamId)) UI.team = me.teamId; } // nhân viên: mặc định xem team mình
   let h = `<div class="phan-doan" role="group" aria-label="Kiểu xem"><button class="${UI.lichMode === 'ngay' ? 'chon' : ''}" data-mode="ngay">Theo ngày</button><button class="${UI.lichMode === 'thang' ? 'chon' : ''}" data-mode="thang">Cả tháng</button></div>`;
   h += teamChips();
   return h + (UI.lichMode === 'thang' ? vThang() : vNgay());
@@ -371,9 +383,9 @@ function vNghi() {
     h += `<div class="don"><div class="tren">${avt(p)}<div class="giua"><b>${esc(nameOf(l.staffId))}</b><span>${esc(t ? t.name : '')} · ${esc(l.type)}</span></div><span class="nhan n-${esc(l.status)}">${esc(ST[l.status] || l.status)}</span></div>
 <div class="khoang">${esc(fmtDs(l.from))}${l.to !== l.from ? ' – ' + esc(fmtDs(l.to)) : ''} <span class="mo" style="font-size:15px;font-weight:500">· ${days.length} ngày</span></div>
 ${l.reason ? `<div class="dong-phu">“${esc(l.reason)}”</div>` : ''}${bal}
-${low.length ? `<div class="dong-phu do">Nếu duyệt, ${esc(t.name)} thiếu người: ${esc(low.join(', '))}</div>` : ''}
-${l.status === 'cho' && clash ? `<div class="dong-phu do">Đang có ${clash} ca đã xếp trong những ngày này</div>` : ''}
-${l.status === 'cho' && same.length ? `<div class="dong-phu">Cùng team cũng nghỉ: ${esc([...new Set(same)].join(', '))}</div>` : ''}
+${store.isMgr && low.length ? `<div class="dong-phu do">Nếu duyệt, ${esc(t.name)} thiếu người: ${esc(low.join(', '))}</div>` : ''}
+${store.isMgr && l.status === 'cho' && clash ? `<div class="dong-phu do">Đang có ${clash} ca đã xếp trong những ngày này</div>` : ''}
+${store.isMgr && l.status === 'cho' && same.length ? `<div class="dong-phu">Cùng team cũng nghỉ: ${esc([...new Set(same)].join(', '))}</div>` : ''}
 ${l.note ? `<div class="dong-phu ${l.status === 'tuchoi' ? 'do' : ''}">${l.status === 'tuchoi' ? 'Lý do từ chối' : 'Admin'}: ${esc(l.note)}</div>` : ''}
 <div class="hang-nut">${cmtBtn('leaves', l.id)}${store.isMgr && l.status === 'cho' ? `<button class="nut-phu nut-xanh" data-ok="${esc(l.id)}">Duyệt</button><button class="nut-phu do" data-no="${esc(l.id)}">Từ chối</button>` : ''}${store.isMgr && l.status !== 'cho' ? `<button class="nut-phu nho" data-back="${esc(l.id)}">Đưa về chờ duyệt</button>` : ''}${store.isMgr || l.status === 'cho' ? `<button class="nut-phu nho do" data-dellv="${esc(l.id)}">${store.isMgr ? 'Xoá' : 'Huỷ đơn'}</button>` : ''}</div></div>`;
   }
@@ -583,7 +595,7 @@ function sheetAccount() {
   const me = staffById(store.meId);
   let b = `<div class="ds"><div class="dong">${avt(me)}<div class="giua"><b>${esc(me ? me.name : store.auth.email || 'Admin')}</b><span>${store.isMgr ? 'Admin' : 'Nhân viên'}${me && teamOf(me.teamId) ? ' · ' + esc(teamOf(me.teamId).name) : ''}</span></div></div></div>`;
   if (store.mode === 'demo') {
-    b += `<div class="hang-nut"><button class="nut-phu" data-a="logoutAcc">Đổi tài khoản</button></div>
+    b += `<p class="bao" style="margin-top:12px"><b>Đang dùng thử:</b> dữ liệu chỉ lưu trên máy này.</p><div class="hang-nut"><button class="nut-phu" data-a="logoutAcc">Đổi tài khoản</button></div>
 ${store.isMgr ? '<div class="hang-nut"><button class="nut-phu nho do" data-a="resetDemo">Xoá dữ liệu dùng thử</button></div>' : ''}`;
   } else b += `<div class="hang-nut"><button class="nut-phu do" data-a="signout">Đăng xuất</button></div>`;
   b += `<p class="ghi" style="margin-top:14px"><b>Cài app lên màn hình chính:</b> iPhone mở bằng Safari, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính". Android mở bằng Chrome, bấm dấu ⋮ rồi chọn "Thêm vào màn hình chính".</p>`;

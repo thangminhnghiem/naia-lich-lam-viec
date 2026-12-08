@@ -437,3 +437,24 @@ body { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
 button, a, .thanh-duoi, .dau, .chip, .dong, .ngay-o, .avt, .nhan, .ca, td.c, th, .ban-phim, .phan-doan, img, svg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 img { -webkit-user-drag: none; }
 @media (display-mode: standalone) { body { -webkit-user-select: none; user-select: none; } input, textarea, .bl-chu, .bai-chu, #cpyTxt { -webkit-user-select: text; user-select: text; } }
+
+/* ---------- Dễ dùng cho mọi người: chữ to hơn, nút lớn, ít chữ xám nhỏ ---------- */
+body { font-size: 17px; }
+.dong .giua b { font-size: 17px; }
+.dong .giua span { font-size: 14.5px; }
+.thanh-duoi a { font-size: 12px; }
+.hom-nay .nhan { font-size: 14px; text-transform: none; letter-spacing: 0; }
+.dau-nhom h2 { font-size: 22px; }
+.ghi { font-size: 15px; }
+.nut-lon { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.nut-lon button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 92px; border-radius: 20px; border: 1.5px solid color-mix(in srgb, var(--chinh) 35%, transparent); background: color-mix(in srgb, var(--chinh) 8%, var(--nen)); color: var(--chinh); font-size: 17px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.nut-lon svg.ve { width: 30px; height: 30px; stroke-width: 1.8; }
+.nut-lon button:active { transform: scale(.97); filter: brightness(.95); }
+.tom-tat { display: flex; flex-wrap: wrap; gap: 8px; }
+.tom-tat span { flex: 1 1 auto; text-align: center; padding: 10px 8px; border-radius: 14px; background: var(--the); font-size: 15px; color: var(--mo); }
+.tom-tat b { display: block; font-size: 24px; color: var(--chu); font-family: var(--so); }
+.tom-tat .do b { color: var(--gap); }
+.cal .d .ca { font-size: 11px; }
+.nhan { font-size: 13.5px; }
+@media (prefers-color-scheme: dark) { .nut-lon button { background: color-mix(in srgb, var(--chinh) 12%, #2c2c2e); box-shadow: none; } }
+.gc-nho { white-space: normal !important; overflow: visible !important; }
