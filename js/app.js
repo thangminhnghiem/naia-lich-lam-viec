@@ -29,7 +29,12 @@ const OFF = 'OFF';
 /* Ca làm = "HH:MM-HH:MM", ca gãy nối bằng "+" ("08:00-12:00+17:00-21:00"), hoặc "OFF" (nghỉ tuần) */
 const addMin = (t, m) => { const [h, mi] = t.split(':').map(Number); const x = (h * 60 + mi + m) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };
 const normTime = t => { const m = String(t || '').trim().match(/^(\d{1,2})(?:[:h.](\d{1,2}))?$/); if (!m) return null; const h = +m[1], mi = +(m[2] || 0); if (h > 23 || mi > 59) return null; return `${pad(h)}:${pad(mi)}`; };
-const parseShifts = s => (!s || s === OFF) ? [] : String(s).split('+').map(x => { const [a, b] = x.split('-'); return a && b ? { a, b } : null; }).filter(Boolean);
+// Làm thay team khác: thêm "@teamId" sau giờ ca, ví dụ "14:00-22:00@letan"
+const bareCode = s => String(s || '').split('@')[0];
+const coverOf = s => { const i = String(s || '').indexOf('@'); return i < 0 ? '' : String(s).slice(i + 1); };
+const withCover = (code, team, home) => { const b = bareCode(code); return b && b !== OFF && team && team !== home ? `${b}@${team}` : b; };
+const effTeam = (p, c) => coverOf(c) || (p && p.teamId) || '';
+const parseShifts = s => (!s || s === OFF) ? [] : bareCode(s).split('+').map(x => { const [a, b] = x.split('-'); return a && b ? { a, b } : null; }).filter(Boolean);
 const parseShift = s => parseShifts(s)[0] || null;
 const shortT = t => { const [h, m] = t.split(':'); return m === '00' ? String(+h) : `${+h}:${m}`; };
 const shiftShort = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `${shortT(p.a)}–${shortT(p.b)}`).join(', ');
@@ -81,7 +86,7 @@ const codeOn = (sid, ds) => codeAt(D().sched[ymOf(ds)], sid, Number(ds.slice(8))
 // Số người đi làm của team trong ngày. null = ngày chưa xếp lịch cho team (không cảnh báo).
 function workers(teamId, ds, lm, extra) {
   const c = D().sched[ymOf(ds)]; if (!c) return null; const d = Number(ds.slice(8)); let n = 0, any = false;
-  for (const p of activeStaff()) { if (p.teamId !== teamId) continue; const k = codeAt(c, p.id, d); if (k || (lm[p.id] && lm[p.id][ds])) any = true; if (isWork(k) && !(lm[p.id] && lm[p.id][ds]) && p.id !== extra) n++; }
+  for (const p of activeStaff()) { const k = codeAt(c, p.id, d); const home = p.teamId === teamId, mine = effTeam(p, k) === teamId; if (!home && !mine) continue; if (k || (lm[p.id] && lm[p.id][ds])) any = true; if (!mine) continue; if (isWork(k) && !(lm[p.id] && lm[p.id][ds]) && p.id !== extra) n++; }
   return any ? n : null;
 }
 const shortTeams = (ds, lm) => teams().filter(t => { const w = workers(t.id, ds, lm); return w !== null && w < (Number(t.minStaff) || 0); });
@@ -164,7 +169,7 @@ function gate(st) {
   return '';
 }
 
-const caPill = (code, lv) => lv ? `<span class="ca t-phep ${isWork(code) ? 't-clash' : ''}">${esc(lv.type === 'Nghỉ phép năm' ? 'Nghỉ phép' : lv.type)}</span>` : code ? `<span class="ca t-${tone(code)}">${esc(shiftLong(code))}</span>` : `<span class="ca t-none">Chưa xếp</span>`;
+const caPill = (code, lv) => lv ? `<span class="ca t-phep ${isWork(code) ? 't-clash' : ''}">${esc(lv.type === 'Nghỉ phép năm' ? 'Nghỉ phép' : lv.type)}</span>` : code ? `<span class="ca t-${tone(code)}">${esc(shiftLong(code))}</span>${coverOf(code) && teamOf(coverOf(code)) ? `<span class="lt-nhan">Làm thay ${esc(teamOf(coverOf(code)).name)}</span>` : ''}` : `<span class="ca t-none">Chưa xếp</span>`;
 const ngayO = ds => { const w = wdS(ds); return `<span class="ngay-o ${HOL[ds] ? 'le' : w === 0 ? 'cn' : ''}"><span>${WD[w]}</span><b>${Number(ds.slice(8))}</b></span>`; };
 
 /* ======================= Chọn tài khoản ======================= */
@@ -234,7 +239,7 @@ function vToi() {
   // 1. Hôm nay (quan trọng nhất, luôn ở trên cùng)
   if (me) {
     const c = codeOn(me.id, todayS), lv = lm[me.id] && lm[me.id][todayS], t = teamOf(me.teamId);
-    const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>` : c === OFF ? `<div class="gio chu">Hôm nay nghỉ</div>` : `<div class="gio chu">Chưa có ca</div>`;
+    const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>${teamOf(coverOf(c)) ? `<span class="le lt">Làm thay ${esc(teamOf(coverOf(c)).name)}</span>` : ''}` : c === OFF ? `<div class="gio chu">Hôm nay nghỉ</div>` : `<div class="gio chu">Chưa có ca</div>`;
     h += `<div class="hom-nay" style="margin-top:4px"><div class="nhan">Ca hôm nay của ${esc(me.name)}</div>${big}${(n => n && n.left <= 180 ? `<span class="sap-ca">Vào ca sau ${n.left >= 60 ? Math.floor(n.left / 60) + ' giờ ' : ''}${n.left % 60 ? (n.left % 60) + ' phút' : ''}</span>` : '')(nextStart(me.id))}${HOL[todayS] ? `<span class="le">${esc(HOL[todayS])}</span>` : ''}</div>`;
     const nt = notesFor(todayS, me.teamId); if (nt.length) h += `<div class="gc-ds" style="margin-top:10px">${nt.map(noteItem).join('')}</div>`;
     // 2. Hai việc hay làm nhất: nút to, có hình
@@ -317,18 +322,20 @@ function vNgay() {
   if (HOL[ds]) h += `<p class="bao do"><b>${esc(HOL[ds])}</b> · ngày lễ</p>`;
   const nt = notesFor(ds, UI.team);
   if (nt.length || store.isMgr) h += `<div class="gc-ds">${nt.map(noteItem).join('')}${store.isMgr ? `<button class="them-gc" data-addnote="${ds}">+ Ghi chú cho ngày này</button>` : ''}</div>`;
-  const staff = activeStaff().filter(p => !UI.team || p.teamId === UI.team);
+  const all = activeStaff(), guestOf = (p, tid) => p.teamId !== tid && coverOf(codeOn(p.id, ds)) === tid && isWork(codeOn(p.id, ds));
+  const staff = all.filter(p => !UI.team || p.teamId === UI.team || guestOf(p, UI.team));
   if (!staff.length) return h + `<p class="trong">Chưa có nhân sự${UI.team ? ' trong team này' : ''}.</p>`;
   for (const t of [...teams(), { id: '__none', name: 'Chưa chọn team', color: '#888', minStaff: 0 }]) {
-    const ppl = staff.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id); if (!ppl.length) continue;
+    if (UI.team && t.id !== UI.team) continue;
+    const ppl = t.id === '__none' ? staff.filter(p => !teamOf(p.teamId)) : [...staff.filter(p => p.teamId === t.id), ...all.filter(p => guestOf(p, t.id))]; if (!ppl.length) continue;
     const w = t.id === '__none' ? null : workers(t.id, ds, lm), min = Number(t.minStaff) || 0;
-    const cnt = ppl.filter(p => isWork(codeOn(p.id, ds)) && !(lm[p.id] && lm[p.id][ds])).length;
+    const cnt = ppl.filter(p => { const c = codeOn(p.id, ds); return isWork(c) && !(lm[p.id] && lm[p.id][ds]) && (t.id === '__none' || effTeam(p, c) === t.id); }).length;
     h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b><span class="dem ${w !== null && w < min ? 'thieu' : w !== null && min ? 'du' : ''}">${cnt}${min ? '/' + min : ''} đi làm</span></div><div class="ds">`;
     const key = p => { const c = codeOn(p.id, ds); return isWork(c) ? c : 'z' + c; };
     for (const p of [...ppl].sort((a, b) => key(a).localeCompare(key(b)))) {
       const c = codeOn(p.id, ds), lv = lm[p.id] && lm[p.id][ds];
       const tag = store.isMgr ? 'button' : 'div';
-      h += `<${tag} class="dong" ${store.isMgr ? `data-edit-cell="${esc(p.id)}|${ds}"` : ''}>${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${caPill(c, lv)}</div>${store.isMgr ? '<span class="mui">›</span>' : ''}</${tag}>`;
+      h += `<${tag} class="dong" ${store.isMgr ? `data-edit-cell="${esc(p.id)}|${ds}"` : ''}>${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${p.teamId !== t.id && t.id !== '__none' ? `Từ ${esc((teamOf(p.teamId) || {}).name || '?')} sang làm thay` : esc(p.position || '')}</span></div><div class="phai">${caPill(c, lv)}</div>${store.isMgr ? '<span class="mui">›</span>' : ''}</${tag}>`;
     }
     h += `</div>`;
   }
@@ -337,7 +344,8 @@ function vNgay() {
 }
 function vThang() {
   const ym = UI.month, n = dim(ym), lm = leaveMap(), cells = D().sched[ym] || {};
-  const staff = activeStaff().filter(p => !UI.team || p.teamId === UI.team);
+  const all = activeStaff(), covers = (p, tid) => p.teamId !== tid && Object.values(cells[p.id] || {}).some(c => coverOf(c) === tid);
+  const staff = all.filter(p => !UI.team || p.teamId === UI.team || covers(p, UI.team));
   let h = `<div class="thang-bar"><b>${ymLabel(ym)}</b>${ym !== ymOf(todayS) ? '<button class="nay" data-a="now">Tháng này</button>' : ''}<button data-a="prev" aria-label="Tháng trước">‹</button><button data-a="next" aria-label="Tháng sau">›</button></div>`;
   if (store.isMgr) {
     const pre = D().cfg.presets || [];
@@ -349,18 +357,21 @@ function vThang() {
   head += `<th>Ca</th></tr></thead>`;
   let body = ''; const short = {};
   for (const t of [...teams(), { id: '__none', name: 'Chưa chọn team', minStaff: 0, color: '#888' }]) {
-    const ppl = staff.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id); if (!ppl.length) continue;
+    if (UI.team && t.id !== UI.team) continue;
+    const ppl = t.id === '__none' ? staff.filter(p => !teamOf(p.teamId)) : [...staff.filter(p => p.teamId === t.id), ...all.filter(p => covers(p, t.id))]; if (!ppl.length) continue;
     body += `<tr class="tdau"><td class="nm" style="box-shadow:inset 4px 0 ${esc(t.color || '#888')}">${esc(t.name)}</td><td colspan="${n + 1}"></td></tr>`;
     const cover = Array(n + 1).fill(0), any = Array(n + 1).fill(false);
     for (const p of ppl) {
-      const r = cells[p.id] || {}; let tot = 0;
-      body += `<tr><td class="nm">${esc(p.name)}<small>${esc(p.position || '')}</small></td>`;
+      const r = cells[p.id] || {}, guest = t.id !== '__none' && p.teamId !== t.id; let tot = 0;
+      body += `<tr class="${guest ? 'khach' : ''}"><td class="nm">${esc(p.name)}<small>${guest ? 'Làm thay · ' + esc((teamOf(p.teamId) || {}).name || '?') : esc(p.position || '')}</small></td>`;
       for (let d = 1; d <= n; d++) {
-        const c = r[d] || '', ds = `${ym}-${pad(d)}`, lv = lm[p.id] && lm[p.id][ds];
-        if (c || lv) any[d] = true; if (isWork(c)) { tot++; if (!lv) cover[d]++; }
+        const c = r[d] || '', ds = `${ym}-${pad(d)}`, lv = lm[p.id] && lm[p.id][ds], ct = teamOf(coverOf(c));
+        if (guest && coverOf(c) !== t.id) { body += `<td class="c ngoai ${ds === todayS ? 'nay' : ''}"></td>`; continue; }
+        const away = !guest && t.id !== '__none' && ct && ct.id !== t.id; // ngày này sang team khác
+        if (c || lv) any[d] = true; if (isWork(c)) { tot++; if (!lv && !away) cover[d]++; }
         const cls = lv ? (isWork(c) ? 't-phep t-clash' : 't-phep') : 't-' + tone(c);
         const txt = lv && !c ? 'Phép' : shiftCell(c);
-        body += `<td class="c ${cls} ${store.isMgr ? '' : 'ro'} ${ds === todayS ? 'nay' : ''}" data-sid="${esc(p.id)}" data-d="${d}" title="${esc(lv ? lv.type : shiftLong(c))}" ${store.isMgr ? 'tabindex="0"' : ''}>${txt}</td>`;
+        body += `<td class="c ${cls} ${ct ? 'lt' : ''} ${store.isMgr ? '' : 'ro'} ${ds === todayS ? 'nay' : ''}" ${ct ? `style="--tc:${esc(ct.color || '#888')}"` : ''} data-sid="${esc(p.id)}" data-d="${d}" title="${esc(lv ? lv.type : shiftLong(c) + (ct ? ' · làm thay ' + ct.name : ''))}" ${store.isMgr ? 'tabindex="0"' : ''}>${txt}</td>`;
       }
       body += `<td class="tot">${tot}</td></tr>`;
     }
@@ -372,7 +383,7 @@ function vThang() {
   const sk = Object.keys(short);
   if (sk.length) h += `<p class="bao do"><b>Thiếu người</b><br>${sk.map(k => `${esc(k)}: ngày ${short[k].join(', ')}`).join('<br>')}</p>`;
   h += `<div class="bang"><table class="g">${head}<tbody>${body}</tbody></table></div>`;
-  h += `<div class="chu-thich"><span><i class="t-lam"></i>Đi làm</span><span><i class="t-off"></i>Nghỉ tuần</span><span><i class="t-phep"></i>Nghỉ phép</span><span><i class="t-clash"></i>Trùng ca + nghỉ</span></div>`;
+  h += `<div class="chu-thich"><span><i class="t-lam"></i>Đi làm</span><span><i class="t-off"></i>Nghỉ tuần</span><span><i class="t-phep"></i>Nghỉ phép</span><span><i class="t-clash"></i>Trùng ca + nghỉ</span>${Object.values(cells).some(r => Object.values(r).some(coverOf)) ? '<span><i class="t-lam lt"></i>Làm thay team khác</span>' : ''}</div>`;
   const hols = Object.entries(HOL).filter(([k]) => k.startsWith(ym));
   const mn = D().notes.filter(n => n.date.startsWith(ym) && (!n.teamId || !UI.team || n.teamId === UI.team)).sort((a, b) => a.date.localeCompare(b.date));
   if (mn.length) h += `<div class="dau-nhom" style="margin-top:4px"><h2>Ghi chú tháng</h2></div><div class="ds">${mn.map(n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div'; return `<${tag} class="dong" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ngayO(n.date)}<div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${t ? esc(t.name) : 'Tất cả'}</span></div></${tag}>`; }).join('')}</div>`;
@@ -538,6 +549,7 @@ ${lv ? `<p class="bao do">Người này đã được duyệt nghỉ ngày này 
 <div class="mau-gio">${pre.map(s => `<button type="button" class="chip t-${tone(s)}" data-pre="${esc(s)}">${esc(shiftLong(s))}</button>`).join('')}</div>
 <div id="khoang">${(ps.length ? ps : [{ a: '', b: '' }]).map(khoangRow).join('')}</div>
 <button type="button" class="nut-phu" data-a="addRange" ${ps.length >= 3 ? 'hidden' : ''}>+ Thêm khoảng giờ (ca gãy)</button>
+${(p => teams().length > 1 && p ? `<label class="truong">Làm ở team<select id="cellTeam">${teams().map(t => `<option value="${esc(t.id)}" ${t.id === (coverOf(cur) || p.teamId) ? 'selected' : ''}>${esc(t.name)}${t.id === p.teamId ? ' (team mình)' : ' – làm thay'}</option>`).join('')}</select></label>` : '')(staffById(sid))}
 <label class="chk"><input type="checkbox" id="cellWeek"> Áp dụng cho mọi ${WDL[wdS(ds)].toLowerCase()} trong tháng</label>
 <button class="nut-chinh ca-dong" type="submit">Lưu ca</button>
 <div class="hang-nut"><button type="button" class="nut-phu" data-a="cellOff">Nghỉ tuần</button><button type="button" class="nut-phu do" data-a="cellClear">Xoá ca</button></div></form>`);
@@ -553,6 +565,7 @@ function setRanges(list) {
 const readRanges = () => [...document.querySelectorAll('#khoang .khoang-gio')].map(r => ({ a: r.querySelector('.kA').value, b: r.querySelector('.kB').value }));
 function saveCell(code) {
   const { sid, ds } = UI.cell, ym = ymOf(ds), d = Number(ds.slice(8));
+  if (code && code !== OFF && $('#cellTeam')) code = withCover(code, $('#cellTeam').value, (staffById(sid) || {}).teamId);
   const cells = JSON.parse(JSON.stringify(D().sched[ym] || {})), r = cells[sid] || (cells[sid] = {});
   if ($('#cellWeek') && $('#cellWeek').checked) { const wd = wdOf(ym, d); for (let x = 1; x <= dim(ym); x++) if (wdOf(ym, x) === wd) { if (code) r[x] = code; else delete r[x]; } toast(`Đã áp dụng cho mọi ${WDL[wd].toLowerCase()} trong tháng`); }
   else { if (code) r[d] = code; else delete r[d]; }
@@ -676,7 +689,7 @@ function notifyComment(col, id, text) {
 function textFor(p) {
   const ym = UI.month, n = dim(ym), r = (D().sched[ym] || {})[p.id] || {}, lm = leaveMap()[p.id] || {};
   const lines = [`${p.name} – ${ymLabel(ym)}`];
-  for (let d = 1; d <= n; d++) { const ds = `${ym}-${pad(d)}`, c = r[d], lv = lm[ds]; if (!c && !lv) continue; lines.push(`${WD[wdOf(ym, d)]} ${pad(d)}/${ym.slice(5)}: ${lv ? lv.type : shiftLong(c)}`); }
+  for (let d = 1; d <= n; d++) { const ds = `${ym}-${pad(d)}`, c = r[d], lv = lm[ds]; if (!c && !lv) continue; lines.push(`${WD[wdOf(ym, d)]} ${pad(d)}/${ym.slice(5)}: ${lv ? lv.type : shiftLong(c)}${!lv && teamOf(coverOf(c)) ? ` (làm thay ${teamOf(coverOf(c)).name})` : ''}`); }
   return lines.join('\n');
 }
 function shareText(txt) {
@@ -756,7 +769,9 @@ async function repeatWeek() {
   if (!added) { toast('Tuần cuối tháng trước chưa có ca nào để lặp'); return; }
   if (await ask(`Điền ${added} ô trống của ${ymLabel(UI.month)} theo tuần cuối tháng trước? Ô đã có ca sẽ giữ nguyên.`)) saveMonth(UI.month, cur, 'lap');
 }
-function swapDay(cells, a, b, d) { const ca = codeAt(cells, a, d), cb = codeAt(cells, b, d); const ra = cells[a] || (cells[a] = {}), rb = cells[b] || (cells[b] = {}); if (cb) ra[d] = cb; else delete ra[d]; if (ca) rb[d] = ca; else delete rb[d]; }
+function swapDay(cells, a, b, d) { const pa = staffById(a), pb = staffById(b), ca0 = codeAt(cells, a, d), cb0 = codeAt(cells, b, d);
+  // khác team: người nhận ca sẽ làm ở team của chủ ca cũ
+  const ca = pa && pb ? withCover(ca0, effTeam(pa, ca0), pb.teamId) : ca0, cb = pa && pb ? withCover(cb0, effTeam(pb, cb0), pa.teamId) : cb0; const ra = cells[a] || (cells[a] = {}), rb = cells[b] || (cells[b] = {}); if (cb) ra[d] = cb; else delete ra[d]; if (ca) rb[d] = ca; else delete rb[d]; }
 async function applySwap(w) {
   const ma = ymOf(w.da), mb = ymOf(w.db); const A = await getMonth(ma); const B = ma === mb ? A : await getMonth(mb);
   const oA = JSON.parse(JSON.stringify(A)), oB = JSON.parse(JSON.stringify(B));
@@ -814,7 +829,7 @@ document.addEventListener('click', async e => {
   if (ds.goday) { UI.day = ds.goday; UI.lichMode = 'ngay'; goMonth(ymOf(ds.goday)); location.hash = '#lich'; render(); return; }
   if ('brush' in ds) { UI.brush = ds.brush; render(); return; }
   if (ds.editCell) { const [sid, d] = ds.editCell.split('|'); sheetCell(sid, d); return; }
-  if (t.matches('td.c')) { if (!store.isMgr) return; const sid = ds.sid, d = Number(ds.d); if (UI.brush) { const cur = codeAt(D().sched[UI.month], sid, d); setCell(sid, d, cur === UI.brush ? '' : UI.brush); } else sheetCell(sid, `${UI.month}-${pad(d)}`); return; }
+  if (t.matches('td.c')) { if (!store.isMgr) return; const sid = ds.sid, d = Number(ds.d); if (UI.brush) { const cur = codeAt(D().sched[UI.month], sid, d), cv = coverOf(cur); setCell(sid, d, bareCode(cur) === UI.brush ? '' : UI.brush === OFF || !cv ? UI.brush : `${UI.brush}@${cv}`); } else sheetCell(sid, `${UI.month}-${pad(d)}`); return; }
   if (ds.lvtab) { UI.lvTab = ds.lvtab; render(); return; }
   const L = id => D().leaves.find(x => x.id === id), W = id => D().swaps.find(x => x.id === id);
   if (ds.ok) { const l = L(ds.ok); if (!l) return; put('leaves', { ...l, status: 'duyet', decidedAt: new Date().toISOString() }); notify(l.staffId, `Đơn nghỉ ${range(l)} của bạn đã được duyệt.`, 'nghi'); toast('Đã duyệt'); return; }
