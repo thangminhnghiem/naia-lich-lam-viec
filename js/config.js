@@ -6,7 +6,7 @@
 // ===================================================================
 // Máy chủ kiểm tra PIN của nhân viên = Apps Script của file Sheet "Lịch làm việc Naia" (apps_script/Code.gs).
 // Dán link Web app (…/exec) vào đây sau khi Deploy. Để trống = nhân viên chưa đăng nhập bằng PIN được.
-export const pinApi = "";
+export const pinApi = "https://script.google.com/macros/s/AKfycbw25uwuWMHyTOCx0nv5pUzPboUaBbKE-Q0bM34WcXm6DSgp600JhplRmldMY-_PgbEiAg/exec";
 
 // Dùng chung dự án Firebase "naia-van-hanh" với app Naia Retreat (09/12/2026) để Owner xem lịch từ app Retreat.
 export const firebaseConfig = {
