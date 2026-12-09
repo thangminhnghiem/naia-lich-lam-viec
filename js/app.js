@@ -127,8 +127,8 @@ const audience = x => postPeople(x).length ? activeStaff().filter(p => postPeopl
 const forMe = x => store.isMgr || (postPeople(x).length ? postPeople(x).includes(store.meId) : !postTeams(x).length || postTeams(x).includes((staffById(store.meId) || {}).teamId));
 const readAt = (x, sid) => (x.reads || {})[sid] || '';
 const mustAck = x => !!(x.byOwner && x.needAck && store.meId && audience(x).some(p => p.id === store.meId) && !readAt(x, store.meId));
-const postBy = x => x.byOwner ? 'Owner' : x.by ? nameOf(x.by) : 'Admin';
-const avtOwner = `<span class="avt avt-owner" aria-hidden="true">O</span>`;
+const postBy = x => x.byOwner ? 'Hương' : x.by ? nameOf(x.by) : 'Admin';
+const avtOwner = `<span class="avt avt-owner" aria-hidden="true">H</span>`;
 const hm = iso => { const t = new Date(iso); return isNaN(t) ? '' : `${pad(t.getHours())}:${pad(t.getMinutes())} ${pad(t.getDate())}/${pad(t.getMonth() + 1)}`; };
 const postsSorted = () => [...D().posts].filter(forMe).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
 
@@ -265,7 +265,7 @@ function vToi() {
   const me = staffById(store.meId);
   // 1. Hôm nay (quan trọng nhất, luôn ở trên cùng)
   const chuaDoc = postsSorted().filter(mustAck);
-  if (chuaDoc.length) h += `<a class="owner-bao" href="#tin"><span class="avt avt-owner" aria-hidden="true">O</span><div class="giua"><small>Thông báo từ Owner${chuaDoc.length > 1 ? ` · ${chuaDoc.length} bài chưa đọc` : ''}</small><b>${richText(chuaDoc[0].text)}</b><span>Bấm để đọc và xác nhận “Đã đọc”</span></div><span class="mui">›</span></a>`;
+  if (chuaDoc.length) h += `<a class="owner-bao" href="#tin"><span class="avt avt-owner" aria-hidden="true">H</span><div class="giua"><small>Thông báo từ Hương${chuaDoc.length > 1 ? ` · ${chuaDoc.length} bài chưa đọc` : ''}</small><b>${richText(chuaDoc[0].text)}</b><span>Bấm để đọc và xác nhận “Đã đọc”</span></div><span class="mui">›</span></a>`;
   if (me) {
     const c = codeOn(me.id, todayS), lv = lm[me.id] && lm[me.id][todayS], t = teamOf(me.teamId);
     const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>${teamOf(coverOf(c)) ? `<span class="le lt">Làm thay ${esc(teamOf(coverOf(c)).name)}</span>` : ''}` : c === OFF ? `<div class="gio chu">Hôm nay nghỉ</div>` : `<div class="gio chu">Chưa có ca</div>`;
@@ -478,7 +478,7 @@ ${w.note ? `<div class="dong-phu ${w.status === 'tuchoi' ? 'do' : ''}">${w.statu
 
 /* ======================= Bảng tin ======================= */
 function vTin() {
-  let h = store.isMgr ? `<button class="nut-chinh ca-dong" data-a="viet" style="margin:4px 0 14px">+ Đăng thông báo</button>` : `<p class="ghi" style="margin:4px 2px 12px">Thông báo từ Owner và Admin. Có thắc mắc thì bình luận ngay dưới thông báo.</p>`;
+  let h = store.isMgr ? `<button class="nut-chinh ca-dong" data-a="viet" style="margin:4px 0 14px">+ Đăng thông báo</button>` : `<p class="ghi" style="margin:4px 2px 12px">Thông báo từ Hương và Admin. Có thắc mắc thì bình luận ngay dưới thông báo.</p>`;
   const list = postsSorted();
   if (!list.length) return h + `<p class="trong">Chưa có thông báo nào.</p>`;
   for (const x of list.slice(0, 60)) {
@@ -491,7 +491,7 @@ function vTin() {
       if (laNguoiNhan) doc += readAt(x, store.meId) ? `<div class="da-doc">✓ Bạn đã đọc lúc ${esc(hm(readAt(x, store.meId)))}</div>` : `<button class="nut-chinh ca-dong nut-doc" data-ack="${esc(x.id)}">Đã đọc</button>`;
       if (store.isMgr) doc += `<button class="dong so-doc" data-reads="${esc(x.id)}"><div class="giua"><b>Đã đọc ${n}/${ai.length}</b><span>${n < ai.length ? 'Bấm để xem ai chưa đọc' : 'Mọi người đã đọc'}</span></div><span class="mui">›</span></button>`;
     }
-    h += `<div class="don bai ${x.pinned ? 'ghim' : ''} ${ow ? 'bai-owner' : ''}">${x.pinned ? `<div class="ghim-nhan">${ICON_PIN}Đã ghim</div>` : ''}<div class="tren">${ow ? avtOwner : avt(p)}<div class="giua"><b class="${ow ? 'ten-owner' : ''}">${esc(ow ? 'Owner' : p ? p.name : 'Admin')}${nhan}</b><span>${esc(gui)}${esc(ago(x.createdAt))}</span></div></div>
+    h += `<div class="don bai ${x.pinned ? 'ghim' : ''} ${ow ? 'bai-owner' : ''}">${x.pinned ? `<div class="ghim-nhan">${ICON_PIN}Đã ghim</div>` : ''}<div class="tren">${ow ? avtOwner : avt(p)}<div class="giua"><b class="${ow ? 'ten-owner' : ''}">${esc(ow ? 'Hương' : p ? p.name : 'Admin')}${nhan}</b><span>${esc(gui)}${esc(ago(x.createdAt))}</span></div></div>
 <div class="bai-chu">${richText(x.text)}</div>${doc}
 <div class="hang-nut">${cmtBtn('posts', x.id)}${store.isMgr && !ow ? `<button class="nut-phu nho" data-pin="${esc(x.id)}">${x.pinned ? 'Bỏ ghim' : 'Ghim'}</button>` : ''}${!ow && (isMine(x) || store.isMgr) ? `<button class="nut-phu nho do" data-delpost="${esc(x.id)}">Xoá</button>` : ''}</div></div>`;
   }
@@ -650,8 +650,8 @@ function sheetCfg() {
 <label class="truong">Ngày phép năm mặc định<input id="cAnn" type="number" inputmode="numeric" min="0" max="60" value="${esc(D().cfg.annual)}"></label>
 <label class="truong">Mẫu giờ ca hay dùng<input id="cPre" value="${esc((D().cfg.presets || []).join(', '))}" placeholder="08:00-16:00, 14:00-22:00"></label>
 <p class="ghi">Các mẫu cách nhau bằng dấu phẩy. Ca gãy nối bằng dấu +, ví dụ 08:00-12:00+17:00-21:00. Các mẫu này hiện thành nút bấm nhanh khi xếp ca.</p>
-${store.mode === 'firebase' ? `<label class="truong">Email của Owner<input id="cOwn" type="email" autocomplete="off" value="${esc(((D().access || {}).owners || []).join(', '))}" placeholder="email tài khoản Google của chủ Naia"></label>
-<p class="ghi">Owner dùng email này đăng nhập Google ở tab Nhân sự của app Naia Retreat để xem, sửa lịch, duyệt đơn và gửi thông báo. Để trống = không ai có quyền Owner.</p>` : ''}
+${store.mode === 'firebase' ? `<label class="truong">Email của Hương<input id="cOwn" type="email" autocomplete="off" value="${esc(((D().access || {}).owners || []).join(', '))}" placeholder="email tài khoản Google của chủ Naia"></label>
+<p class="ghi">Hương dùng email này đăng nhập Google ở tab Nhân sự của app Naia Retreat để xem, sửa lịch, duyệt đơn và gửi thông báo. Để trống = không ai có quyền của Hương.</p>` : ''}
 <button class="nut-chinh ca-dong" type="submit">Lưu cài đặt</button></form>`);
 }
 function sheetNote(id, ds) {
@@ -710,7 +710,7 @@ function cmtListHtml(col, id) {
   const list = cmtsOf(col, id);
   if (!list.length) return `<p class="trong">Chưa có bình luận. Hãy hỏi hoặc trao đổi về đơn này tại đây.</p>`;
   return list.map(c => { const p = staffById(c.by); const mine = (c.by && c.by === store.meId) || (store.mode === 'firebase' && c.byEmail === lower(store.auth.email));
-    return `<div class="bl ${mine ? 'cua-toi' : ''}">${c.byOwner ? avtOwner : avt(p)}<div class="bl-giua"><div class="bl-ten"><b class="${c.byOwner ? 'ten-owner' : ''}">${esc(c.byOwner ? 'Owner' : p ? p.name : 'Admin')}</b>${c.byOwner ? '' : c.byMgr ? ' <span class="nhan n-ql">Admin</span>' : ''} <span>${esc(ago(c.createdAt))}</span></div><div class="bl-chu">${richText(c.text)}</div>${mine || store.isMgr ? `<button class="bl-xoa" data-cmdel="${esc(c.id)}">Xoá</button>` : ''}</div></div>`; }).join('');
+    return `<div class="bl ${mine ? 'cua-toi' : ''}">${c.byOwner ? avtOwner : avt(p)}<div class="bl-giua"><div class="bl-ten"><b class="${c.byOwner ? 'ten-owner' : ''}">${esc(c.byOwner ? 'Hương' : p ? p.name : 'Admin')}</b>${c.byOwner ? '' : c.byMgr ? ' <span class="nhan n-ql">Admin</span>' : ''} <span>${esc(ago(c.createdAt))}</span></div><div class="bl-chu">${richText(c.text)}</div>${mine || store.isMgr ? `<button class="bl-xoa" data-cmdel="${esc(c.id)}">Xoá</button>` : ''}</div></div>`; }).join('');
 }
 function sheetComments(col, id) {
   const x = D()[col].find(o => o.id === id); if (!x) return;
@@ -1029,7 +1029,7 @@ document.addEventListener('submit', async e => {
     if (pre.includes(null)) { toast('Mẫu giờ chưa đúng, ví dụ: 08:00-16:00'); return; }
     const ann = Math.max(0, Math.min(60, Number($('#cAnn').value) || 0));
     const own = $('#cOwn') ? $('#cOwn').value.split(/[,\s]+/).map(s => s.trim()).filter(Boolean) : null;
-    if (own && own.some(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) { toast('Email của Owner chưa đúng'); return; }
+    if (own && own.some(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) { toast('Email của Hương chưa đúng'); return; }
     closeSheet(); setCfg({ annual: ann, presets: [...new Set(pre)].slice(0, 12) }); if (own) setOwners(own); toast('Đã lưu cài đặt');
   }
 });
