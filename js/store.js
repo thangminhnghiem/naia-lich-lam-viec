@@ -66,7 +66,7 @@ function computeMe() {
 /* ------------------------- khởi động ------------------------- */
 export async function init(cb) {
   onChange = cb;
-  if (store.mode === 'demo') { loadDemo(); store.auth.state = store.demoAs ? 'ok' : 'pick'; store.ready = true; changed(); return; }
+  if (store.mode === 'demo') { loadDemo(); try { if (!localStorage.getItem(DEMO_KEY)) saveDemo(); } catch (e) {} /* lưu ngay để app Naia Retreat (tab Nhân sự của Owner) đọc được */ store.auth.state = store.demoAs ? 'ok' : 'pick'; store.ready = true; changed(); return; }
   try {
     const [appM, authM, fsM] = await Promise.all([
       import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
