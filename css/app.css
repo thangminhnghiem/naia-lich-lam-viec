@@ -510,6 +510,22 @@ body { font-size: 17px; }
 
 /* Tên app dài ở màn đăng nhập: cho xuống dòng, chữ nhỏ hơn (09/12) */
 #tieuDe.dai { white-space: normal; overflow: visible; text-overflow: clip; font-size: 28px; line-height: 1.15; }
-/* Giờ có phút (7:30-16) tách 2 dòng cho khỏi bị cắt (09/12) */
-.kg.hai { line-height: 1.1; }
+/* Giờ luôn 1 dòng, đủ chữ: ô ngày rộng đều (điện thoại 66px, máy tính 76px) (09/12) */
+.g th, .g td { width: 66px; min-width: 66px; }
+.g td.c { white-space: nowrap; padding: 0 2px; font-size: 12.5px; letter-spacing: -.3px; }
 .g td.c .kg + .kg { margin-top: 3px; }
+.g .nm, .g td.tot { width: auto; }
+
+/* ---------- Máy tính (≥900px): bảng Cả tháng gọn, giờ 1 dòng (09/12) ---------- */
+@media (min-width: 900px) {
+  /* Tiêu đề thẳng hàng với nội dung khi màn Cả tháng dùng khổ rộng */
+  body:has(main.rong) .dau { padding-left: max(16px, calc((100vw - 1280px) / 2 + 16px)); padding-right: max(16px, calc((100vw - 1280px) / 2 + 16px)); }
+  main.rong > .phan-doan { max-width: 360px; }
+  /* Ô rộng hơn */
+  .g th, .g td { width: 76px; min-width: 76px; height: 40px; }
+  .g td.c { font-size: 13px; letter-spacing: -.2px; padding: 0 3px; }
+  .g thead th { font-size: 11.5px; }
+  .g .nm { width: 160px; min-width: 160px; max-width: 190px; font-size: 14px; }
+  .g td.tot, .g th.tot { width: 48px; min-width: 48px; }
+  .bang { margin: 0; }
+}
