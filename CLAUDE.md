@@ -1,4 +1,6 @@
-# CLAUDE.md — Naia Lịch làm việc (ghi chú bàn giao cho Claude)
+# CLAUDE.md — Naia "Lịch làm việc và Thông báo" (ghi chú bàn giao cho Claude)
+
+- Tên app (09/12, người dùng đổi): "Lịch làm việc và Thông báo" (short_name / tên trên màn hình chính: "Lịch & Thông báo"). Repo vẫn tên naia-lich-lam-viec.
 
 - Người dùng: trả lời **tiếng Việt**, hướng dẫn từng bước (người dùng chưa biết code). Repo PUBLIC: không commit dữ liệu nhân sự thật hay khoá bí mật (firebaseConfig web là công khai được).
 - App tĩnh (HTML + JS module, không build) chạy trên GitHub Pages. `js/config.js` = `null` → chế độ DEMO (localStorage, nút "Dùng thử với vai trò" trong sheet Tài khoản). Có firebaseConfig → Firestore + đăng nhập Google.
@@ -14,3 +16,4 @@
 - Màn đầu (chế độ dùng thử): nhân viên chọn tên mình rồi nhập PIN 4 số (mặc định 0000, chỉ Admin đổi; staff.pinHash = SHA-256). store.demoAs = staffId, nhớ trên máy; "Đổi tài khoản" trong sheet Tài khoản. Chế độ Firebase (09/12, người dùng chọn vì không phải ai cũng có email): nhân viên chọn tên + PIN, Apps Script (`js/config.js` `pinApi` = link /exec của file Sheet Lịch) kiểm tra PIN (`pins/{id}.hash` = sha256("naia-lich:"+id+":"+pin), chưa có = 0000, sai 5 lần khoá 15 phút) rồi trả custom token (uid nv_<id>, claim staffId) → `signInWithCustomToken`. Rules: `isPin()`/`sid()`. Admin + Owner đăng nhập Google.
 - Nhân viên (không phải Admin): menu chỉ Của tôi / Lịch / Bảng tin; Lịch chỉ có Cả tháng (không có Theo ngày); "Đơn của tôi" nằm trong Của tôi; không có nút Zalo (cả "Gửi lịch qua Zalo" ở Cả tháng — chỉ Admin); sheet Tài khoản chỉ tên + Đổi tài khoản; hướng dẫn cài app hiện 1 lần sau khi đăng nhập (localStorage naia-da-huong-dan).
 - Bài của Owner (09/12): Owner = chủ Naia, đăng từ tab Nhân sự của app Naia Retreat (repo naia-retreat, chế độ Owner). posts thêm {byOwner, teams[] ([] = tất cả), needAck, reads{staffId: ISO}}; comments có byOwner. Nhân viên chỉ thấy bài gửi team mình; bấm "Đã đọc" (chỉ ghi reads); Admin thấy "Đã đọc x/y" (sheetReads) nhưng không ghim/xoá bài Owner. Dải "Thông báo từ Owner" đầu Của tôi + số trên tab Bảng tin khi chưa đọc. Chế độ dùng thử: Retreat cùng origin github.io nên đọc/ghi thẳng localStorage `naia-lich-demo-v1`; app nghe sự kiện `storage` để cập nhật. Thiết kế: https://claude.ai/artifact/2c3DEjLavxRiWvegssUFLM
+- Gửi riêng (09/12): posts có thể có `people[]` (staffId). Có `people` thì bỏ qua `teams`: chỉ người nhận + Admin thấy (`postPeople`, `audience`, `forMe`); nhân viên thấy dòng "Gửi riêng bạn". Chỉ ẩn trên giao diện (rules vẫn cho mọi thành viên đọc posts).

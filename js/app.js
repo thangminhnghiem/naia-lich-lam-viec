@@ -120,9 +120,11 @@ function notifyMentions(text, where, view) {
   return ids;
 }
 // Bài của Owner (đăng từ app Naia Retreat): teams [] = tất cả; needAck = cần bấm "Đã đọc"; reads {staffId: giờ đọc}
+// people [] = gửi riêng từng người (khi có thì bỏ qua teams): chỉ người nhận + Admin thấy.
 const postTeams = x => (Array.isArray(x.teams) ? x.teams : []).filter(Boolean);
-const audience = x => activeStaff().filter(p => !postTeams(x).length || postTeams(x).includes(p.teamId));
-const forMe = x => store.isMgr || !postTeams(x).length || postTeams(x).includes((staffById(store.meId) || {}).teamId);
+const postPeople = x => (Array.isArray(x.people) ? x.people : []).filter(Boolean);
+const audience = x => postPeople(x).length ? activeStaff().filter(p => postPeople(x).includes(p.id)) : activeStaff().filter(p => !postTeams(x).length || postTeams(x).includes(p.teamId));
+const forMe = x => store.isMgr || (postPeople(x).length ? postPeople(x).includes(store.meId) : !postTeams(x).length || postTeams(x).includes((staffById(store.meId) || {}).teamId));
 const readAt = (x, sid) => (x.reads || {})[sid] || '';
 const mustAck = x => !!(x.byOwner && x.needAck && store.meId && audience(x).some(p => p.id === store.meId) && !readAt(x, store.meId));
 const postBy = x => x.byOwner ? 'Owner' : x.by ? nameOf(x.by) : 'Admin';
@@ -138,10 +140,10 @@ const view = () => { const h = location.hash.slice(1); const v = VIEWS.includes(
 function render() {
   const st = store.auth.state;
   $('#ngayTren').textContent = dayLong(todayS);
-  if (st !== 'ok') { $('#nav').hidden = true; $('#nutDau').hidden = true; $('#tieuDe').textContent = 'Naia Lịch'; $('#main').className = ''; $('#main').innerHTML = gate(st); return; }
+  if (st !== 'ok') { $('#nav').hidden = true; $('#nutDau').hidden = true; $('#tieuDe').textContent = 'Lịch làm việc và Thông báo'; $('#tieuDe').classList.add('dai'); $('#main').className = ''; $('#main').innerHTML = gate(st); return; }
   $('#nav').hidden = false; $('#nutDau').hidden = false;
   const v = view();
-  $('#tieuDe').textContent = TITLES[v];
+  $('#tieuDe').textContent = TITLES[v]; $('#tieuDe').classList.remove('dai');
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (v === 'doica' ? 'nghi' : !store.isMgr && (v === 'nghi') ? 'toi' : v)));
   $('#navNs').hidden = !store.isMgr;
   $('#navDon').hidden = !store.isMgr; // nhân viên: đơn nằm trong Của tôi
@@ -480,7 +482,7 @@ function vTin() {
   const list = postsSorted();
   if (!list.length) return h + `<p class="trong">Chưa có thông báo nào.</p>`;
   for (const x of list.slice(0, 60)) {
-    const p = staffById(x.by), ow = !!x.byOwner, tg = postTeams(x).map(i => (teamOf(i) || {}).name).filter(Boolean);
+    const p = staffById(x.by), ow = !!x.byOwner, tg = postPeople(x).length ? (store.isMgr ? postPeople(x).map(i => nameOf(i)) : ['riêng bạn']) : postTeams(x).map(i => (teamOf(i) || {}).name).filter(Boolean);
     const nhan = ow ? '' : x.byMgr ? ' <span class="nhan n-ql">Admin</span>' : '';
     const gui = tg.length ? `Gửi ${tg.join(', ')} · ` : '';
     let doc = '';
@@ -787,8 +789,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function sysNotify(text, tag) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opt = { body: text, tag, icon: 'icons/icon-192.png' };
-  const fallback = () => { try { new Notification('Naia Lịch', opt); } catch (e) {} };
-  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('Naia Lịch', opt)).catch(fallback); else fallback();
+  const fallback = () => { try { new Notification('Lịch làm việc và Thông báo', opt); } catch (e) {} };
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('Lịch làm việc và Thông báo', opt)).catch(fallback); else fallback();
 }
 function nextStart(sid) { // khoảng giờ sắp bắt đầu hôm nay (phút còn lại), bỏ qua ngày nghỉ phép
   const now = new Date(), ds = toS(now); if ((leaveMap()[sid] || {})[ds]) return null;

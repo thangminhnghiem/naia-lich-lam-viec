@@ -507,3 +507,6 @@ body { font-size: 17px; }
 .ten-owner { color: var(--owner); }
 .so-doc { padding: 10px 14px; }
 .avt.avt-owner { background: #a26a12; }
+
+/* Tên app dài ở màn đăng nhập: cho xuống dòng, chữ nhỏ hơn (09/12) */
+#tieuDe.dai { white-space: normal; overflow: visible; text-overflow: clip; font-size: 28px; line-height: 1.15; }
