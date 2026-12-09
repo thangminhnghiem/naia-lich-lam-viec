@@ -3,7 +3,7 @@
 // - Chế độ "demo": dữ liệu lưu trên trình duyệt này (khi chưa dán cấu hình Firebase).
 import { firebaseConfig } from './config.js';
 
-const FB = 'https://www.gstatic.com/firebasejs/13.3.0/';
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/'; // cùng bản với app Naia Retreat
 const DEMO_KEY = 'naia-lich-demo-v1';
 
 export const DEFAULT_TEAMS = [
@@ -29,7 +29,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 export const lower = s => String(s || '').trim().toLowerCase();
 
 export const store = {
-  mode: firebaseConfig ? 'firebase' : 'demo',
+  mode: firebaseConfig && !(typeof location !== 'undefined' && /[?&]demo\b/.test(location.search)) ? 'firebase' : 'demo', // ?demo = dùng thử
   auth: { state: 'loading', email: '', name: '' }, // loading | signedout | setup | noaccess | ok | error
   error: '',
   isMgr: false,
@@ -207,9 +207,18 @@ export function syncAccess() {
   const act = store.data.staff.filter(s => s.active !== false && s.email);
   const emails = [...new Set(act.map(s => lower(s.email)))];
   const managers = [...new Set([lower(a.owner), ...act.filter(s => s.isManager).map(s => lower(s.email))].filter(Boolean))];
-  const body = { owner: a.owner || '', emails, managers };
+  const body = { owner: a.owner || '', emails, managers, owners: (a.owners || []).map(lower).filter(Boolean) };
   store.data.access = body;
   return q(() => fb.setDoc(fb.doc(fb.db, 'config', 'access'), body));
+}
+
+// Email của Owner (chủ Naia): xem / sửa lịch, duyệt đơn và gửi thông báo từ tab Nhân sự của app Naia Retreat.
+export function setOwners(list) {
+  const owners = [...new Set((list || []).map(lower).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
+  const a = { ...(store.data.access || {}), owners };
+  store.data.access = a; changed();
+  if (store.mode === 'demo' || !store.isMgr) return;
+  return q(() => fb.setDoc(fb.doc(fb.db, 'config', 'access'), a));
 }
 
 /* ------------------------- thông báo ------------------------- */

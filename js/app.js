@@ -1,4 +1,4 @@
-import { store, init, put, del, setCfg, setMonth, getMonth, watchMonth, signIn, signOut, setupFirst, notify, syncAccess, setDemoAs, resetDemo, setErrorHandler, lower } from './store.js';
+import { store, init, put, del, setCfg, setOwners, setMonth, getMonth, watchMonth, signIn, signOut, setupFirst, notify, syncAccess, setDemoAs, resetDemo, setErrorHandler, lower } from './store.js';
 import { HOLIDAYS as HOL } from './holidays.js';
 
 /* ======================= tiện ích ======================= */
@@ -633,6 +633,8 @@ function sheetCfg() {
 <label class="truong">Ngày phép năm mặc định<input id="cAnn" type="number" inputmode="numeric" min="0" max="60" value="${esc(D().cfg.annual)}"></label>
 <label class="truong">Mẫu giờ ca hay dùng<input id="cPre" value="${esc((D().cfg.presets || []).join(', '))}" placeholder="08:00-16:00, 14:00-22:00"></label>
 <p class="ghi">Các mẫu cách nhau bằng dấu phẩy. Ca gãy nối bằng dấu +, ví dụ 08:00-12:00+17:00-21:00. Các mẫu này hiện thành nút bấm nhanh khi xếp ca.</p>
+${store.mode === 'firebase' ? `<label class="truong">Email của Owner<input id="cOwn" type="email" autocomplete="off" value="${esc(((D().access || {}).owners || []).join(', '))}" placeholder="email tài khoản Google của chủ Naia"></label>
+<p class="ghi">Owner dùng email này đăng nhập Google ở tab Nhân sự của app Naia Retreat để xem, sửa lịch, duyệt đơn và gửi thông báo. Để trống = không ai có quyền Owner.</p>` : ''}
 <button class="nut-chinh ca-dong" type="submit">Lưu cài đặt</button></form>`);
 }
 function sheetNote(id, ds) {
@@ -1007,7 +1009,9 @@ document.addEventListener('submit', async e => {
     const pre = $('#cPre').value.split(',').map(s => s.trim()).filter(Boolean).map(s => { const parts = s.split('+').map(x => { const [a, b] = x.split('-'); const A = normTime(a), B = normTime(b); return A && B && A !== B ? `${A}-${B}` : null; }); return parts.includes(null) ? null : parts.join('+'); });
     if (pre.includes(null)) { toast('Mẫu giờ chưa đúng, ví dụ: 08:00-16:00'); return; }
     const ann = Math.max(0, Math.min(60, Number($('#cAnn').value) || 0));
-    closeSheet(); setCfg({ annual: ann, presets: [...new Set(pre)].slice(0, 12) }); toast('Đã lưu cài đặt');
+    const own = $('#cOwn') ? $('#cOwn').value.split(/[,\s]+/).map(s => s.trim()).filter(Boolean) : null;
+    if (own && own.some(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) { toast('Email của Owner chưa đúng'); return; }
+    closeSheet(); setCfg({ annual: ann, presets: [...new Set(pre)].slice(0, 12) }); if (own) setOwners(own); toast('Đã lưu cài đặt');
   }
 });
 window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
