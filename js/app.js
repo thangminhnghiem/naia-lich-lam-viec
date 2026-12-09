@@ -1,4 +1,4 @@
-import { store, init, put, del, setCfg, setOwners, setMonth, getMonth, watchMonth, signIn, signOut, setupFirst, notify, syncAccess, setDemoAs, resetDemo, setErrorHandler, lower } from './store.js';
+import { store, init, put, del, setCfg, setOwners, loadNames, pinLogin, setPinHash, setMonth, getMonth, watchMonth, signIn, signOut, setupFirst, notify, syncAccess, setDemoAs, resetDemo, setErrorHandler, lower } from './store.js';
 import { HOLIDAYS as HOL } from './holidays.js';
 
 /* ======================= tiện ích ======================= */
@@ -173,7 +173,13 @@ function gate(st) {
   if (st === 'pick') return pickScreen();
   if (st === 'loading') return `<div class="cong">${logo}<p>Đang kiểm tra đăng nhập…</p></div>`;
   if (st === 'error') return `<div class="cong">${logo}<h2>Có lỗi</h2><p>${esc(store.error)}</p></div>`;
-  if (st === 'signedout') return `<div class="cong">${logo}<h2>Naia Lịch làm việc</h2><p>Đăng nhập bằng Gmail mà Admin đã thêm vào danh sách nhân sự.</p><button class="nut-chinh" data-a="signin">Đăng nhập bằng Google</button></div>`;
+  if (st === 'signedout') { // nhân viên chọn tên + PIN (máy chủ kiểm tra); Admin / Owner đăng nhập Google
+    const nm = store.names, gg = `<div class="dn-gg"><p class="ghi">Admin đăng nhập bằng Google:</p><button class="nut-phu" data-a="signin">Đăng nhập bằng Google</button></div>`;
+    if (!nm) { loadNames(); return `<div class="cong">${logo}<p>Đang tải danh sách…</p></div>`; }
+    if (nm.state === 'loading') return `<div class="cong">${logo}<p>Đang tải danh sách…</p></div>`;
+    if (nm.state === 'error') return `<div class="cong">${logo}<h2>Chưa tải được danh sách</h2><p>${esc(nm.msg)}</p><button class="nut-chinh" data-a="reloadNames">Thử lại</button>${gg}</div>`;
+    return pickScreen(nm.staff, nm.teams) + gg;
+  }
   if (st === 'noaccess') return `<div class="cong">${logo}<h2>Chưa có quyền vào app</h2><p>Gmail <b>${esc(store.auth.email)}</b> chưa có trong danh sách nhân sự Naia. Gửi email này cho Admin để được thêm, rồi mở lại app.</p><button class="nut-phu" data-a="signout">Dùng Gmail khác</button></div>`;
   if (st === 'setup') return `<div class="cong">${logo}<h2>Thiết lập lần đầu</h2><p>Bạn (<b>${esc(store.auth.email)}</b>) sẽ là Admin đầu tiên. App tạo sẵn 6 team: Sale online, Marketing, Spa, Bếp, Lễ Tân, Housekeeping.</p><form id="setupForm" class="form"><label class="truong">Tên của bạn<input id="setupName" required maxlength="60" value="${esc(store.auth.name)}"></label><button class="nut-chinh ca-dong" type="submit">Bắt đầu</button></form></div>`;
   return '';
@@ -183,12 +189,12 @@ const caPill = (code, lv) => lv ? `<span class="ca t-phep ${isWork(code) ? 't-cl
 const ngayO = ds => { const w = wdS(ds); return `<span class="ngay-o ${HOL[ds] ? 'le' : w === 0 ? 'cn' : ''}"><span>${WD[w]}</span><b>${Number(ds.slice(8))}</b></span>`; };
 
 /* ======================= Chọn tài khoản ======================= */
-function pickScreen() {
-  const list = activeStaff();
+function pickScreen(ds, ts) {
+  const list = ds || activeStaff(), tms = ts ? [...ts].sort((a, b) => (a.order || 0) - (b.order || 0)) : teams(), tOf = id => tms.find(t => t.id === id);
   let h = `<div class="chon-tk"><img class="logo-tk" src="icons/icon-192.png" alt=""><h2>Chọn tài khoản của bạn</h2><p class="ghi">Bấm vào tên mình rồi nhập mã PIN (mặc định 0000). Máy này sẽ nhớ cho lần sau.</p>
 <input id="timTen" class="o tim" type="search" placeholder="Tìm tên…" autocomplete="off" aria-label="Tìm tên">`;
-  for (const t of [...teams(), { id: '__none', name: 'Khác' }]) {
-    const ppl = list.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id); if (!ppl.length) continue;
+  for (const t of [...tms, { id: '__none', name: 'Khác' }]) {
+    const ppl = list.filter(p => t.id === '__none' ? !tOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.order || 0) - (b.order || 0)); if (!ppl.length) continue;
     h += `<div class="nhom-tk"><div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ppl.map(p => `<button class="dong" data-acc="${esc(p.id)}" data-ten="${esc(fold(p.name))}">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}</div><span class="mui">›</span></button>`).join('')}</div></div>`;
   }
   return h + `<p class="trong" id="khongThay" hidden>Không thấy tên. Nhờ Admin thêm bạn vào Nhân sự.</p></div>`;
@@ -200,10 +206,12 @@ async function hashPin(id, pin) {
   try { const buf = await crypto.subtle.digest('SHA-256', data); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
   catch (e) { let h = 0; for (const c of data) h = (h * 31 + c) >>> 0; return 'x' + h.toString(16); }
 }
+const pinDaDoi = p => store.mode === 'firebase' ? !!(D().pins || {})[p.id] : !!p.pinHash;
 const pinOk = async (p, pin) => p.pinHash ? (await hashPin(p.id, pin)) === p.pinHash : pin === PIN_MACDINH;
 let PIN = null; // { id, buf }
+const pickPerson = id => store.mode === 'firebase' && store.auth.state !== 'ok' ? ((store.names || {}).staff || []).find(p => p.id === id) : staffById(id);
 function sheetPin(id) {
-  const p = staffById(id); if (!p) return;
+  const p = pickPerson(id); if (!p) return;
   PIN = { id, buf: '' };
   openSheet(p.name, `<div class="pin">${avt(p)}<p class="pin-tieu">Nhập mã PIN 4 số</p><div class="pin-cham" id="pinCham">${'<i></i>'.repeat(4)}</div><p class="pin-loi" id="pinLoi"></p>
 <div class="ban-phim">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-so="${n}">${n}</button>`).join('')}<span></span><button type="button" data-so="0">0</button><button type="button" data-so="x" aria-label="Xoá">⌫</button></div>
@@ -217,10 +225,17 @@ function updPin(err) {
 }
 const LOCK = 'naia-pin-khoa';
 async function pinDigit(k) {
-  if (!PIN) return;
+  if (!PIN || PIN.wait) return;
   if (k === 'x') { PIN.buf = PIN.buf.slice(0, -1); updPin(); return; }
   if (PIN.buf.length >= 4) return;
   PIN.buf += k; updPin(); if (PIN.buf.length < 4) return;
+  if (store.mode === 'firebase') { // máy chủ kiểm tra PIN rồi cho đăng nhập
+    const id = PIN.id, p = pickPerson(id); PIN.wait = true; updPin(); $('#pinLoi').textContent = 'Đang kiểm tra…';
+    const err = await pinLogin(id, PIN.buf);
+    if (!PIN || PIN.id !== id) return;
+    if (!err) { PIN = null; closeSheet(); seen = null; location.hash = '#toi'; toast(`Xin chào ${p ? p.name : ''}!`); setTimeout(installHint, 600); return; }
+    PIN.buf = ''; PIN.wait = false; updPin(err); return;
+  }
   const p = staffById(PIN.id); let lk = {}; try { lk = JSON.parse(localStorage.getItem(LOCK) || '{}'); } catch (e) {}
   const m = lk[p.id] || { n: 0, until: 0 };
   if (Date.now() < m.until) { PIN.buf = ''; updPin(`Sai nhiều lần. Thử lại sau ${Math.ceil((m.until - Date.now()) / 1000)} giây.`); return; }
@@ -614,7 +629,7 @@ function sheetStaff(id) {
 <label class="truong">Gmail đăng nhập<input id="sEmail" type="email" inputmode="email" autocapitalize="off" maxlength="100" value="${esc(ed ? ed.email || '' : '')}" placeholder="tenban@gmail.com"></label>
 <div class="hai-cot"><label class="truong">Điện thoại<input id="sPhone" type="tel" inputmode="tel" maxlength="20" value="${esc(ed ? ed.phone || '' : '')}"></label>
 <label class="truong">Ngày phép/năm<input id="sAnn" type="number" inputmode="numeric" min="0" max="60" value="${esc(ed && ed.annual != null ? ed.annual : '')}" placeholder="${esc(D().cfg.annual)}"></label></div>
-${ed ? `<div class="hai-cot"><label class="truong">Mã PIN mới (4 số)<input id="sPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="Để trống: giữ nguyên"></label><div class="pin-tt"><span>Hiện tại</span><b>${ed.pinHash ? 'Đã đổi' : 'Mặc định 0000'}</b>${ed.pinHash ? `<button type="button" class="nut-phu nho do" data-pinreset="${esc(ed.id)}">Về 0000</button>` : ''}</div></div>` : ''}
+${ed ? `<div class="hai-cot"><label class="truong">Mã PIN mới (4 số)<input id="sPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="Để trống: giữ nguyên"></label><div class="pin-tt"><span>Hiện tại</span><b>${pinDaDoi(ed) ? 'Đã đổi' : 'Mặc định 0000'}</b>${pinDaDoi(ed) ? `<button type="button" class="nut-phu nho do" data-pinreset="${esc(ed.id)}">Về 0000</button>` : ''}</div></div>` : ''}
 <label class="chk"><input type="checkbox" id="sMgr" ${ed && ed.isManager ? 'checked' : ''}> Là Admin (xếp lịch, duyệt đơn)</label>
 <button class="nut-chinh ca-dong" type="submit">${ed ? 'Lưu' : 'Thêm'}</button>
 ${ed ? `<div class="hang-nut"><button type="button" class="nut-phu" data-toggle="${esc(ed.id)}">${ed.active === false ? 'Cho làm lại' : 'Ẩn (đã nghỉ việc)'}</button><button type="button" class="nut-phu" data-up="${esc(ed.id)}">Đưa lên trên</button><button type="button" class="nut-phu do" data-delst="${esc(ed.id)}">Xoá hẳn</button></div><p class="ghi">"Ẩn" giữ lịch cũ nhưng người đó không vào app được nữa.</p>` : ''}</form>`);
@@ -819,6 +834,7 @@ const goMonth = ym => { UI.month = ym; watchMonth(ym); };
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,td.c'); if (!t || t.closest('#dlg')) return; const ds = t.dataset;
   switch (ds.a) {
+    case 'reloadNames': loadNames(); return;
     case 'signin': try { await signIn(); } catch (x) { toast('Đăng nhập không thành công: ' + (x.code || x.message)); } return;
     case 'signout': closeSheet(); signOut(); return;
     case 'logoutAcc': closeSheet(); seen = null; setDemoAs(null); return;
@@ -850,7 +866,7 @@ document.addEventListener('click', async e => {
   if (ds.pick) { pickMention(t); return; }
   if (ds.acc) { sheetPin(ds.acc); return; }
   if (ds.so) { pinDigit(ds.so); return; }
-  if (ds.pinreset) { const p = staffById(ds.pinreset); if (p && await ask(`Đưa mã PIN của ${p.name} về mặc định 0000?`)) { const o = { ...p }; delete o.pinHash; closeSheet(); put('staff', o); toast('Mã PIN đã về 0000'); } return; }
+  if (ds.pinreset) { const p = staffById(ds.pinreset); if (p && await ask(`Đưa mã PIN của ${p.name} về mặc định 0000?`)) { closeSheet(); if (store.mode === 'firebase') setPinHash(p.id, null); else { const o = { ...p }; delete o.pinHash; put('staff', o); } toast('Mã PIN đã về 0000'); } return; }
   if (ds.go) { location.hash = '#' + ds.go; return; }
   if ('addnote' in ds) { sheetNote(null, ds.addnote || (UI.lichMode === 'thang' && ymOf(UI.day) !== UI.month ? `${UI.month}-01` : UI.day)); return; }
   if (ds.note) { sheetNote(ds.note); return; }
@@ -995,7 +1011,8 @@ document.addEventListener('submit', async e => {
     if (an === '') delete o.annual; else o.annual = Math.max(0, Math.min(60, Number(an) || 0));
     const np = $('#sPin') ? $('#sPin').value.trim() : '';
     if (np && !/^\d{4}$/.test(np)) { toast('Mã PIN phải đúng 4 chữ số'); return; }
-    if (np) { if (np === PIN_MACDINH) delete o.pinHash; else o.pinHash = await hashPin(o.id, np); }
+    if (np && store.mode === 'firebase') { delete o.pinHash; setPinHash(o.id, np === PIN_MACDINH ? null : await hashPin(o.id, np)); } // PIN lưu riêng ở pins/{id}, nhân viên không đọc được
+    else if (np) { if (np === PIN_MACDINH) delete o.pinHash; else o.pinHash = await hashPin(o.id, np); }
     if (ed && ed.id === store.meId && ed.isManager && !o.isManager && !(await ask('Bạn đang bỏ quyền Admin của chính mình. Tiếp tục?'))) return;
     closeSheet(); put('staff', o); syncAccess(); toast(ed ? (np ? `Đã lưu, mã PIN mới của ${name} là ${np}` : 'Đã lưu') : 'Đã thêm ' + name + ' (mã PIN 0000)'); return;
   }

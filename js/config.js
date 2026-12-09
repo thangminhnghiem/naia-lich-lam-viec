@@ -4,6 +4,10 @@
 //  (xem hướng dẫn trong docs/huong-dan-firebase.md).
 //  Khi để null, app chạy ở CHẾ ĐỘ DÙNG THỬ: dữ liệu chỉ lưu trên trình duyệt này.
 // ===================================================================
+// Máy chủ kiểm tra PIN của nhân viên = Apps Script của file Sheet "Lịch làm việc Naia" (apps_script/Code.gs).
+// Dán link Web app (…/exec) vào đây sau khi Deploy. Để trống = nhân viên chưa đăng nhập bằng PIN được.
+export const pinApi = "";
+
 // Dùng chung dự án Firebase "naia-van-hanh" với app Naia Retreat (09/12/2026) để Owner xem lịch từ app Retreat.
 export const firebaseConfig = {
   apiKey: "AIzaSyDiUEtmZjyCXlsk3E6CK__DZxnfqiBK9eE",

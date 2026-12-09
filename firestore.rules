@@ -4,11 +4,17 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    // Đăng nhập Google (Admin, Owner, nhân viên có email).
+    function signedIn() { return request.auth != null && request.auth.token.get('email', null) != null; }
     function em() { return request.auth.token.email.lower(); }
+    // Nhân viên không có email: đăng nhập bằng tên + PIN qua Apps Script của file Sheet Lịch làm việc
+    // (custom token có claim staffId).
+    function sid() { return request.auth != null ? request.auth.token.get('staffId', '') : ''; }
+    function isPin() { return !signedIn() && sid() != '' && exists(/databases/$(database)/documents/staff/$(sid()))
+      && get(/databases/$(database)/documents/staff/$(sid())).data.get('active', true) != false; }
     function acc() { return get(/databases/$(database)/documents/config/access).data; }
     function isMgr() { return signedIn() && em() in acc().managers; }
-    function isMember() { return signedIn() && (em() in acc().emails || em() in acc().managers); }
+    function isMember() { return (signedIn() && (em() in acc().emails || em() in acc().managers)) || isPin(); }
     // Owner (chủ Naia): email trong config/access.owners (Admin nhập ở Cài đặt). Dùng tab Nhân sự của app Naia Retreat.
     function isOwner() { return signedIn() && em() in acc().get('owners', []); }
     function canRead() { return isMember() || isOwner(); }
@@ -42,25 +48,27 @@ service cloud.firestore {
     match /leaves/{id} {
       allow read: if canRead();
       allow create: if isMember() && request.resource.data.status == 'cho'
-        && (isMgr() || request.resource.data.byEmail == em());
+        && (isMgr() || (signedIn() && request.resource.data.byEmail == em()) || (isPin() && request.resource.data.staffId == sid()));
       allow update: if isBoss();
-      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em() && resource.data.status == 'cho');
+      allow delete: if isMgr() || (isMember() && resource.data.status == 'cho'
+        && ((signedIn() && resource.data.byEmail == em()) || (isPin() && resource.data.staffId == sid())));
     }
     match /swaps/{id} {
       allow read: if canRead();
       allow create: if isMember() && request.resource.data.status == 'cho'
-        && (isMgr() || request.resource.data.byEmail == em());
+        && (isMgr() || (signedIn() && request.resource.data.byEmail == em()) || (isPin() && sid() in [request.resource.data.a, request.resource.data.b]));
       allow update: if isBoss();
-      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em() && resource.data.status == 'cho');
+      allow delete: if isMgr() || (isMember() && resource.data.status == 'cho'
+        && ((signedIn() && resource.data.byEmail == em()) || (isPin() && sid() in [resource.data.a, resource.data.b])));
     }
 
     // Bình luận dưới đơn nghỉ / đổi ca: ai trong app cũng viết được, chỉ người viết hoặc quản lý xoá.
     match /comments/{id} {
       allow read: if canRead();
-      allow create: if canRead() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 500
+      allow create: if canRead() && ((signedIn() && request.resource.data.byEmail == em()) || (isPin() && request.resource.data.by == sid())) && request.resource.data.text is string && request.resource.data.text.size() <= 500
         && (request.resource.data.byMgr == false || isMgr()) && (!ownerDoc(request.resource.data) || isOwner());
       allow update: if false;
-      allow delete: if isMgr() || isOwner() || (isMember() && resource.data.byEmail == em());
+      allow delete: if isMgr() || isOwner() || (signedIn() && isMember() && resource.data.byEmail == em()) || (isPin() && resource.data.by == sid());
     }
 
     // Ghi chú theo ngày trên lịch (ví dụ "Đoàn khách 20 người"): mọi người xem, quản lý ghi.
@@ -85,6 +93,9 @@ service cloud.firestore {
       // Nhân viên chỉ được ghi "Đã đọc" (trường reads)
       allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reads']);
     }
+
+    // Mã PIN của nhân viên (chỉ lưu mã băm). Chỉ Admin xem và đặt lại; Apps Script đọc bằng khoá service account.
+    match /pins/{id} { allow read, write: if isMgr(); }
 
     // Thông báo trong app
     match /notifs/{id} {
