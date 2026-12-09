@@ -94,6 +94,9 @@ service cloud.firestore {
       allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reads']);
     }
 
+    // Việc giữa Owner và thư ký (Admin): nhắc việc + giao việc, dùng trong app Naia Retreat (viec_owner.js). Chỉ Admin + Owner.
+    match /viec/{id} { allow read, write: if isMgr() || isOwner(); }
+
     // Mã PIN của nhân viên (chỉ lưu mã băm). Chỉ Admin xem và đặt lại; Apps Script đọc bằng khoá service account.
     match /pins/{id} { allow read, write: if isMgr(); }
 
