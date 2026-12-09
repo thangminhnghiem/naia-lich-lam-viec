@@ -119,7 +119,16 @@ function notifyMentions(text, where, view) {
   ids.forEach(i => notify(i, `${myName()} nhắc đến bạn ${where}: ${clip(text)}`, view));
   return ids;
 }
-const postsSorted = () => [...D().posts].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
+// Bài của Owner (đăng từ app Naia Retreat): teams [] = tất cả; needAck = cần bấm "Đã đọc"; reads {staffId: giờ đọc}
+const postTeams = x => (Array.isArray(x.teams) ? x.teams : []).filter(Boolean);
+const audience = x => activeStaff().filter(p => !postTeams(x).length || postTeams(x).includes(p.teamId));
+const forMe = x => store.isMgr || !postTeams(x).length || postTeams(x).includes((staffById(store.meId) || {}).teamId);
+const readAt = (x, sid) => (x.reads || {})[sid] || '';
+const mustAck = x => !!(x.byOwner && x.needAck && store.meId && audience(x).some(p => p.id === store.meId) && !readAt(x, store.meId));
+const postBy = x => x.byOwner ? 'Owner' : x.by ? nameOf(x.by) : 'Admin';
+const avtOwner = `<span class="avt avt-owner" aria-hidden="true">O</span>`;
+const hm = iso => { const t = new Date(iso); return isNaN(t) ? '' : `${pad(t.getHours())}:${pad(t.getMinutes())} ${pad(t.getDate())}/${pad(t.getMonth() + 1)}`; };
+const postsSorted = () => [...D().posts].filter(forMe).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
 
 /* ======================= khung trang ======================= */
 const VIEWS = ['toi', 'lich', 'tin', 'nghi', 'doica', 'nhansu', 'thongbao'];
@@ -137,6 +146,7 @@ function render() {
   $('#navNs').hidden = !store.isMgr;
   $('#navDon').hidden = !store.isMgr; // nhân viên: đơn nằm trong Của tôi
   const badge = (el, n) => { el.hidden = !n; el.textContent = n > 9 ? '9+' : n; };
+  badge($('#soTin'), postsSorted().filter(mustAck).length);
   badge($('#soDon'), store.isMgr ? D().leaves.filter(l => l.status === 'cho').length + D().swaps.filter(w => w.status === 'cho').length : 0);
   $('#chamTb').hidden = !unread() || v === 'thongbao';
   let h = '';
@@ -237,6 +247,8 @@ function vToi() {
   const lm = leaveMap();
   const me = staffById(store.meId);
   // 1. Hôm nay (quan trọng nhất, luôn ở trên cùng)
+  const chuaDoc = postsSorted().filter(mustAck);
+  if (chuaDoc.length) h += `<a class="owner-bao" href="#tin"><span class="avt avt-owner" aria-hidden="true">O</span><div class="giua"><small>Thông báo từ Owner${chuaDoc.length > 1 ? ` · ${chuaDoc.length} bài chưa đọc` : ''}</small><b>${richText(chuaDoc[0].text)}</b><span>Bấm để đọc và xác nhận “Đã đọc”</span></div><span class="mui">›</span></a>`;
   if (me) {
     const c = codeOn(me.id, todayS), lv = lm[me.id] && lm[me.id][todayS], t = teamOf(me.teamId);
     const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>${teamOf(coverOf(c)) ? `<span class="le lt">Làm thay ${esc(teamOf(coverOf(c)).name)}</span>` : ''}` : c === OFF ? `<div class="gio chu">Hôm nay nghỉ</div>` : `<div class="gio chu">Chưa có ca</div>`;
@@ -257,8 +269,8 @@ function vToi() {
     if (items.length) h += `<div class="dau-nhom" style="margin-top:${h ? 18 : 8}px"><h2>Admin cần xử lý</h2></div><div class="ds">${items.join('')}</div>`;
   }
   // 4. Thông báo đã ghim
-  const pins = postsSorted().filter(x => x.pinned).slice(0, 2);
-  if (pins.length) h += `<div class="dau-nhom"><h2>Thông báo</h2><a class="xem" href="#tin">Xem tất cả</a></div>${pins.map(x => `<a class="ghim-the" href="#tin">${ICON_PIN}<div class="giua"><b>${richText(x.text)}</b><span>${esc(x.by ? nameOf(x.by) : 'Admin')} · ${esc(ago(x.createdAt))}</span></div></a>`).join('')}`;
+  const pins = postsSorted().filter(x => x.pinned && !mustAck(x)).slice(0, 2);
+  if (pins.length) h += `<div class="dau-nhom"><h2>Thông báo</h2><a class="xem" href="#tin">Xem tất cả</a></div>${pins.map(x => `<a class="ghim-the" href="#tin">${ICON_PIN}<div class="giua"><b>${richText(x.text)}</b><span>${esc(postBy(x))} · ${esc(ago(x.createdAt))}</span></div></a>`).join('')}`;
   if (!me) return h + (store.isMgr ? `<p class="trong">Tài khoản Admin chưa gắn với nhân viên nào nên không có lịch riêng. Xem lịch cả team ở mục Lịch.</p>` : '');
   // 5. Tuần tới
   let rows = '';
@@ -449,16 +461,37 @@ ${w.note ? `<div class="dong-phu ${w.status === 'tuchoi' ? 'do' : ''}">${w.statu
 
 /* ======================= Bảng tin ======================= */
 function vTin() {
-  let h = store.isMgr ? `<button class="nut-chinh ca-dong" data-a="viet" style="margin:4px 0 14px">+ Đăng thông báo</button>` : `<p class="ghi" style="margin:4px 2px 12px">Thông báo từ Admin. Có thắc mắc thì bình luận ngay dưới thông báo.</p>`;
+  let h = store.isMgr ? `<button class="nut-chinh ca-dong" data-a="viet" style="margin:4px 0 14px">+ Đăng thông báo</button>` : `<p class="ghi" style="margin:4px 2px 12px">Thông báo từ Owner và Admin. Có thắc mắc thì bình luận ngay dưới thông báo.</p>`;
   const list = postsSorted();
   if (!list.length) return h + `<p class="trong">Chưa có thông báo nào.</p>`;
   for (const x of list.slice(0, 60)) {
-    const p = staffById(x.by);
-    h += `<div class="don bai ${x.pinned ? 'ghim' : ''}">${x.pinned ? `<div class="ghim-nhan">${ICON_PIN}Đã ghim</div>` : ''}<div class="tren">${avt(p)}<div class="giua"><b>${esc(p ? p.name : 'Admin')}${x.byMgr ? ' <span class="nhan n-ql">Admin</span>' : ''}</b><span>${esc(ago(x.createdAt))}</span></div></div>
-<div class="bai-chu">${richText(x.text)}</div>
-<div class="hang-nut">${cmtBtn('posts', x.id)}${store.isMgr ? `<button class="nut-phu nho" data-pin="${esc(x.id)}">${x.pinned ? 'Bỏ ghim' : 'Ghim'}</button>` : ''}${isMine(x) || store.isMgr ? `<button class="nut-phu nho do" data-delpost="${esc(x.id)}">Xoá</button>` : ''}</div></div>`;
+    const p = staffById(x.by), ow = !!x.byOwner, tg = postTeams(x).map(i => (teamOf(i) || {}).name).filter(Boolean);
+    const nhan = ow ? '' : x.byMgr ? ' <span class="nhan n-ql">Admin</span>' : '';
+    const gui = tg.length ? `Gửi ${tg.join(', ')} · ` : '';
+    let doc = '';
+    if (ow && x.needAck) {
+      const ai = audience(x), n = ai.filter(q => readAt(x, q.id)).length, laNguoiNhan = !!store.meId && ai.some(q => q.id === store.meId);
+      if (laNguoiNhan) doc += readAt(x, store.meId) ? `<div class="da-doc">✓ Bạn đã đọc lúc ${esc(hm(readAt(x, store.meId)))}</div>` : `<button class="nut-chinh ca-dong nut-doc" data-ack="${esc(x.id)}">Đã đọc</button>`;
+      if (store.isMgr) doc += `<button class="dong so-doc" data-reads="${esc(x.id)}"><div class="giua"><b>Đã đọc ${n}/${ai.length}</b><span>${n < ai.length ? 'Bấm để xem ai chưa đọc' : 'Mọi người đã đọc'}</span></div><span class="mui">›</span></button>`;
+    }
+    h += `<div class="don bai ${x.pinned ? 'ghim' : ''} ${ow ? 'bai-owner' : ''}">${x.pinned ? `<div class="ghim-nhan">${ICON_PIN}Đã ghim</div>` : ''}<div class="tren">${ow ? avtOwner : avt(p)}<div class="giua"><b class="${ow ? 'ten-owner' : ''}">${esc(ow ? 'Owner' : p ? p.name : 'Admin')}${nhan}</b><span>${esc(gui)}${esc(ago(x.createdAt))}</span></div></div>
+<div class="bai-chu">${richText(x.text)}</div>${doc}
+<div class="hang-nut">${cmtBtn('posts', x.id)}${store.isMgr && !ow ? `<button class="nut-phu nho" data-pin="${esc(x.id)}">${x.pinned ? 'Bỏ ghim' : 'Ghim'}</button>` : ''}${!ow && (isMine(x) || store.isMgr) ? `<button class="nut-phu nho do" data-delpost="${esc(x.id)}">Xoá</button>` : ''}</div></div>`;
   }
   return h;
+}
+
+// Ai đã đọc / chưa đọc bài của Owner, chia theo team
+function sheetReads(id) {
+  const x = D().posts.find(o => o.id === id); if (!x) return;
+  const ai = audience(x), chua = ai.filter(p => !readAt(x, p.id)), roi = ai.filter(p => readAt(x, p.id)).sort((a, b) => readAt(x, a.id).localeCompare(readAt(x, b.id)));
+  let h = `<p class="ghi" style="margin:-6px 0 12px">${esc(clip(x.text, 120))}</p>`;
+  if (chua.length) {
+    h += `<div class="dau-nhom" style="margin-top:0"><h2>Chưa đọc (${chua.length})</h2></div>`;
+    for (const t of teams()) { const ps = chua.filter(p => p.teamId === t.id); if (ps.length) h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ps.map(p => `<div class="dong">${avt(p)}<div class="giua"><b>${esc(p.name)}</b></div></div>`).join('')}</div>`; }
+  }
+  if (roi.length) h += `<div class="dau-nhom"><h2>Đã đọc (${roi.length})</h2></div><div class="ds">${roi.map(p => `<div class="dong">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc((teamOf(p.teamId) || {}).name || '')}</span></div><span class="mo nho">${esc(hm(readAt(x, p.id)))}</span></div>`).join('')}</div>`;
+  openSheet(`Đã đọc ${roi.length}/${ai.length}`, h);
 }
 
 /* ======================= Nhân sự ======================= */
@@ -658,12 +691,12 @@ function cmtListHtml(col, id) {
   const list = cmtsOf(col, id);
   if (!list.length) return `<p class="trong">Chưa có bình luận. Hãy hỏi hoặc trao đổi về đơn này tại đây.</p>`;
   return list.map(c => { const p = staffById(c.by); const mine = (c.by && c.by === store.meId) || (store.mode === 'firebase' && c.byEmail === lower(store.auth.email));
-    return `<div class="bl ${mine ? 'cua-toi' : ''}">${avt(p)}<div class="bl-giua"><div class="bl-ten"><b>${esc(p ? p.name : 'Admin')}</b>${c.byMgr ? ' <span class="nhan n-ql">Admin</span>' : ''} <span>${esc(ago(c.createdAt))}</span></div><div class="bl-chu">${richText(c.text)}</div>${mine || store.isMgr ? `<button class="bl-xoa" data-cmdel="${esc(c.id)}">Xoá</button>` : ''}</div></div>`; }).join('');
+    return `<div class="bl ${mine ? 'cua-toi' : ''}">${c.byOwner ? avtOwner : avt(p)}<div class="bl-giua"><div class="bl-ten"><b class="${c.byOwner ? 'ten-owner' : ''}">${esc(c.byOwner ? 'Owner' : p ? p.name : 'Admin')}</b>${c.byOwner ? '' : c.byMgr ? ' <span class="nhan n-ql">Admin</span>' : ''} <span>${esc(ago(c.createdAt))}</span></div><div class="bl-chu">${richText(c.text)}</div>${mine || store.isMgr ? `<button class="bl-xoa" data-cmdel="${esc(c.id)}">Xoá</button>` : ''}</div></div>`; }).join('');
 }
 function sheetComments(col, id) {
   const x = D()[col].find(o => o.id === id); if (!x) return;
   cmtOpen = { col, id };
-  const title = col === 'leaves' ? `Đơn nghỉ · ${nameOf(x.staffId)}` : col === 'swaps' ? `Đổi ca · ${nameOf(x.a)} ⇄ ${nameOf(x.b)}` : `Bài của ${x.by ? nameOf(x.by) : 'Admin'}`;
+  const title = col === 'leaves' ? `Đơn nghỉ · ${nameOf(x.staffId)}` : col === 'swaps' ? `Đổi ca · ${nameOf(x.a)} ⇄ ${nameOf(x.b)}` : `Bài của ${postBy(x)}`;
   const sub = col === 'leaves' ? `${range(x)} · ${x.type} · ${ST[x.status]}` : col === 'swaps' ? `${fmtDs(x.da)}${x.db !== x.da ? ' và ' + fmtDs(x.db) : ''} · ${ST[x.status]}` : clip(x.text, 120);
   openSheet(title, `<p class="ghi" style="margin:-6px 0 12px">${esc(sub)}</p><div id="cmList">${cmtListHtml(col, id)}</div>
 <form id="cmForm" class="cm-form" data-col="${col}" data-id="${esc(id)}">${nhacBox('cmText', 'rows="1" maxlength="500" placeholder="Viết bình luận… (@ để nhắc tên)" aria-label="Bình luận"')}<button class="nut-chinh" type="submit" aria-label="Gửi"><svg class="ve" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button></form>`);
@@ -675,7 +708,7 @@ function refreshComments() { if (!cmtOpen || !$('#cmList')) return; $('#cmList')
 function notifyComment(col, id, text) {
   const x = D()[col].find(o => o.id === id); if (!x) return;
   const owners = col === 'leaves' ? [x.staffId] : col === 'swaps' ? [x.a, x.b] : [x.by];
-  const about = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : col === 'swaps' ? `đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)}` : `bài của ${x.by ? nameOf(x.by) : 'Admin'} trên bảng tin`;
+  const about = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : col === 'swaps' ? `đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)}` : `bài của ${postBy(x)} trên bảng tin`;
   const view = { leaves: 'nghi', swaps: 'doica', posts: 'tin' }[col];
   const men = notifyMentions(text, `ở ${about}`, view);
   const others = cmtsOf(col, id).map(c => c.by).filter(Boolean);
@@ -820,6 +853,8 @@ document.addEventListener('click', async e => {
   if ('addnote' in ds) { sheetNote(null, ds.addnote || (UI.lichMode === 'thang' && ymOf(UI.day) !== UI.month ? `${UI.month}-01` : UI.day)); return; }
   if (ds.note) { sheetNote(ds.note); return; }
   if (ds.delnote) { if (await ask('Xoá ghi chú này?')) { closeSheet(); del('notes', ds.delnote); } return; }
+  if (ds.ack) { const x = D().posts.find(o => o.id === ds.ack); if (x && store.meId) { put('posts', { ...x, reads: { ...(x.reads || {}), [store.meId]: new Date().toISOString() } }); toast('Đã xác nhận đã đọc'); } return; }
+  if (ds.reads) { sheetReads(ds.reads); return; }
   if (ds.pin) { const x = D().posts.find(o => o.id === ds.pin); if (x) { put('posts', { ...x, pinned: !x.pinned }); toast(x.pinned ? 'Đã bỏ ghim' : 'Đã ghim lên đầu'); } return; }
   if (ds.delpost) { if (await ask('Xoá bài này?')) { del('posts', ds.delpost); D().comments.filter(c => c.target === 'posts/' + ds.delpost).forEach(c => del('comments', c.id)); } return; }
   if (ds.pre) { setRanges(parseShifts(ds.pre)); return; }
