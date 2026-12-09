@@ -40,8 +40,8 @@ const shortT = t => { const [h, m] = t.split(':'); return m === '00' ? String(+h
 const shiftShort = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `${shortT(p.a)}–${shortT(p.b)}`).join(', ');
 const shiftLong = s => s === OFF ? 'Nghỉ tuần' : parseShifts(s).map(p => `${p.a} – ${p.b}`).join(' và ');
 const isSplit = s => parseShifts(s).length > 1;
-// Ô nhỏ (lịch tháng): mỗi khoảng giờ một dòng; khoảng có phút (vd 7:30-16) dài quá ô → tách 2 dòng "7:30-" / "16" để không bị cắt.
-const shiftCell = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => { const a = shortT(p.a), b = shortT(p.b); return (a + b).length > 4 ? `<span class="kg hai">${a}-<br>${b}</span>` : `<span class="kg">${a}-${b}</span>`; }).join('');
+// Ô nhỏ (lịch tháng): mỗi khoảng giờ một dòng, luôn đủ chữ (ô rộng theo giờ dài nhất, người dùng không muốn tách 2 dòng).
+const shiftCell = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `<span class="kg">${shortT(p.a)}-${shortT(p.b)}</span>`).join('');
 const tone = s => s === OFF ? 'off' : parseShifts(s).length ? 'lam' : 'none'; // một màu cho ngày đi làm
 const isWork = s => !!s && s !== OFF;
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
