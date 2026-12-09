@@ -484,3 +484,26 @@ body { font-size: 17px; }
   .dai-ngay::-webkit-scrollbar-thumb, .ke-ngang::-webkit-scrollbar-thumb, .co-ve::-webkit-scrollbar-thumb, .bang::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--mo) 55%, transparent); border-radius: 8px; }
   .dai-ngay::-webkit-scrollbar-track, .ke-ngang::-webkit-scrollbar-track, .co-ve::-webkit-scrollbar-track, .bang::-webkit-scrollbar-track { background: transparent; }
 }
+
+/* ===== Bài của Owner (đăng từ app Naia Retreat) ===== */
+:root { --owner: #a26a12; --owner-nhat: color-mix(in srgb, #c9952e 16%, transparent); }
+@media (prefers-color-scheme: dark) { :root { --owner: #e0b25a; } }
+.avt.avt-owner { background: var(--owner); color: #fff; }
+.n-owner { background: var(--owner-nhat); color: var(--owner); }
+.bai.bai-owner { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--owner) 55%, transparent); }
+.bai.bai-owner .ghim-nhan { color: var(--owner); }
+.nut-doc { margin-top: 12px; width: 100%; min-height: 50px; font-size: 17px; }
+.da-doc { margin-top: 12px; padding: 11px 14px; border-radius: 12px; background: color-mix(in srgb, #2f9e5b 13%, transparent); color: #24834a; font-weight: 650; font-size: 15px; }
+@media (prefers-color-scheme: dark) { .da-doc { color: #6fd39a; } }
+.so-doc { margin-top: 10px; border-radius: 12px; background: var(--owner-nhat); width: 100%; text-align: left; }
+.so-doc b { color: var(--owner); }
+.owner-bao { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 18px; background: var(--owner-nhat); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--owner) 45%, transparent); color: var(--chu); text-decoration: none; margin: 4px 0 14px; }
+.owner-bao .giua { flex: 1; min-width: 0; }
+.owner-bao small { display: block; font-size: 13px; font-weight: 700; color: var(--owner); text-transform: uppercase; letter-spacing: .02em; }
+.owner-bao b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; font-weight: 600; margin-top: 2px; white-space: pre-wrap; }
+.owner-bao .giua > span { display: block; font-size: 13px; color: var(--mo); margin-top: 3px; }
+.owner-bao:active { opacity: .8; }
+.avt.avt-owner, .bai .avt.avt-owner { color: #fff; }
+.ten-owner { color: var(--owner); }
+.so-doc { padding: 10px 14px; }
+.avt.avt-owner { background: #a26a12; }

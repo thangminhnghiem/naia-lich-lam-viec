@@ -75,6 +75,8 @@ service cloud.firestore {
       allow read: if isMember();
       allow create: if isMgr() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
       allow update, delete: if isMgr();
+      // Nhân viên chỉ được ghi "Đã đọc" của mình (trường reads)
+      allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reads']);
     }
 
     // Thông báo trong app

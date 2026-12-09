@@ -233,7 +233,19 @@ function loadDemo() {
   if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notes: o.notes || [], posts: o.posts || [], logs: o.logs || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || null; }
   if (!d.teams.length) d.teams = clone(DEFAULT_TEAMS);
   if (!d.staff.length) d.staff = clone(DEMO_STAFF);
+  // Bài mẫu của Owner (chỉ ở chế độ dùng thử, thêm 1 lần trên mỗi máy) để thử nút "Đã đọc"
+  try {
+    if (!localStorage.getItem('naia-demo-owner-mau') && !d.posts.some(x => x.byOwner)) {
+      d.posts.push({ id: 'p-owner-mau', text: 'Chào cả nhà Naia! Từ thứ Hai tuần sau, mọi người nhớ có mặt trước giờ vào ca 10 phút để bàn giao nhé. Ai có thắc mắc thì bình luận ngay dưới bài này. (Bài mẫu để thử)', by: '', byEmail: '', byMgr: false, byOwner: true, teams: [], needAck: true, reads: {}, pinned: true, createdAt: new Date().toISOString() });
+      localStorage.setItem('naia-demo-owner-mau', '1');
+    }
+  } catch (e) {}
 }
+// Dùng thử: app Naia Retreat (tab Nhân sự của Owner) ghi vào cùng chỗ lưu trên máy này → cập nhật ngay
+if (typeof window !== 'undefined') window.addEventListener('storage', e => {
+  if (e.key !== DEMO_KEY || store.mode !== 'demo') return;
+  const as = store.demoAs; loadDemo(); store.demoAs = as; changed();
+});
 function saveDemo() {
   const d = store.data;
   try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notes: d.notes, posts: d.posts, logs: (d.logs || []).slice(-200), notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
