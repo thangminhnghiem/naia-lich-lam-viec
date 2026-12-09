@@ -1,9 +1,9 @@
 // Lớp lưu trữ dữ liệu.
 // - Chế độ "firebase": dữ liệu chung trên Firestore, đăng nhập bằng Google.
 // - Chế độ "demo": dữ liệu lưu trên trình duyệt này (khi chưa dán cấu hình Firebase).
-import { firebaseConfig } from './config.js';
+import { firebaseConfig, pinApi } from './config.js';
 
-const FB = 'https://www.gstatic.com/firebasejs/13.3.0/';
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/'; // cùng bản với app Naia Retreat
 const DEMO_KEY = 'naia-lich-demo-v1';
 
 export const DEFAULT_TEAMS = [
@@ -29,13 +29,14 @@ const clone = o => JSON.parse(JSON.stringify(o));
 export const lower = s => String(s || '').trim().toLowerCase();
 
 export const store = {
-  mode: firebaseConfig ? 'firebase' : 'demo',
+  mode: firebaseConfig && !(typeof location !== 'undefined' && /[?&]demo\b/.test(location.search)) ? 'firebase' : 'demo', // ?demo = dùng thử
   auth: { state: 'loading', email: '', name: '' }, // loading | signedout | setup | noaccess | ok | error
   error: '',
   isMgr: false,
   meId: null,
   ready: false,
-  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], logs: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {} },
+  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], logs: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {}, pins: {} },
+  names: null, // danh sách tên để chọn khi đăng nhập (chế độ Firebase)
   demoAs: null
 };
 
@@ -56,6 +57,10 @@ function computeMe() {
     store.meId = me ? me.id : null; store.isMgr = !!(me && me.isManager);
     if (store.auth.state === 'ok' && !me) store.auth.state = 'pick';
     return;
+  }
+  if (store.auth.staffId) { // nhân viên đăng nhập bằng tên + PIN
+    const me = d.staff.find(s => s.id === store.auth.staffId && s.active !== false);
+    store.meId = me ? me.id : null; store.isMgr = false; return;
   }
   const em = lower(store.auth.email);
   const me = d.staff.find(s => lower(s.email) === em);
@@ -79,6 +84,13 @@ export async function init(cb) {
   fb.onAuthStateChanged(fb.auth, async u => {
     stopAll();
     if (!u) { store.auth = { state: 'signedout', email: '', name: '' }; changed(); return; }
+    if (!u.email) { // tên + PIN (custom token từ máy chủ, claim staffId)
+      let sid = '';
+      try { sid = String((await u.getIdTokenResult()).claims.staffId || ''); } catch (e) {}
+      if (!sid) { fb.signOut(fb.auth); return; }
+      store.auth = { state: 'ok', email: '', name: '', staffId: sid };
+      subscribeAll(); changed(); return;
+    }
     store.auth = { state: 'loading', email: u.email || '', name: u.displayName || '' };
     changed();
     let acc;
@@ -107,8 +119,10 @@ function subscribeAll() {
     store.data.notifs = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady('notifs'); changed();
   }, err));
   unsubs.push(onSnapshot(doc(db, 'config', 'main'), s => { store.data.cfg = { ...DEFAULT_CFG, ...(s.exists() ? s.data() : {}) }; changed(); }, err));
-  unsubs.push(onSnapshot(doc(db, 'config', 'access'), s => { if (s.exists()) { store.data.access = s.data(); changed(); } }, err));
+  if (!store.auth.staffId) unsubs.push(onSnapshot(doc(db, 'config', 'access'), s => { if (s.exists()) { store.data.access = s.data(); changed(); } }, err));
   computeMe();
+  // Mã PIN (đã băm) của nhân viên: chỉ Admin đọc, để biết ai đã đổi PIN
+  if (store.isMgr) unsubs.push(onSnapshot(collection(db, 'pins'), s => { store.data.pins = {}; s.docs.forEach(d => { store.data.pins[d.id] = 1; }); changed(); }, e => console.warn(e)));
   // Lịch sử sửa lịch: chỉ Admin đọc được (quy tắc Firestore chặn nhân viên), lấy 200 bản gần nhất.
   if (store.isMgr) unsubs.push(onSnapshot(query(collection(db, 'logs'), orderBy('at', 'desc'), limit(200)), s => { store.data.logs = s.docs.map(d => ({ id: d.id, ...d.data() })); changed(); }, e => console.warn(e)));
   if (monthWatched) { const m = monthWatched; monthWatched = null; watchMonth(m); }
@@ -130,6 +144,31 @@ export function watchMonth(ym) {
 }
 
 /* ------------------------- đăng nhập ------------------------- */
+// Nhân viên: chọn tên + PIN. Danh sách tên và việc kiểm tra PIN do máy chủ (Apps Script) làm.
+async function goiMayChu(body) {
+  if (!pinApi) return { ok: false, thongBao: 'Admin chưa cài máy chủ đăng nhập. Admin hãy đăng nhập bằng Google.' };
+  const r = await fetch(pinApi, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  return r.json();
+}
+export async function loadNames() {
+  store.names = { state: 'loading' }; changed();
+  try { const k = await goiMayChu({ action: 'lichDs' }); store.names = k.ok ? { state: 'ok', staff: k.staff || [], teams: k.teams || [] } : { state: 'error', msg: k.thongBao || 'Lỗi' }; }
+  catch (e) { store.names = { state: 'error', msg: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' }; }
+  changed();
+}
+// Trả '' nếu đăng nhập được, không thì câu báo lỗi.
+export async function pinLogin(id, pin) {
+  let k;
+  try { k = await goiMayChu({ action: 'lichDangNhap', id, pin }); } catch (e) { return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'; }
+  if (!k.ok) return k.thongBao || 'Sai mã PIN.';
+  try { await fb.signInWithCustomToken(fb.auth, k.token); return ''; } catch (e) { return 'Đăng nhập không thành công (' + (e.code || e.message) + ').'; }
+}
+// Admin đặt mã PIN (hash) cho nhân viên; null = về mặc định 0000.
+export function setPinHash(id, hash) {
+  if (store.mode === 'demo') return;
+  store.data.pins = { ...(store.data.pins || {}) }; if (hash) store.data.pins[id] = 1; else delete store.data.pins[id]; changed();
+  return q(() => hash ? fb.setDoc(fb.doc(fb.db, 'pins', id), { hash }) : fb.deleteDoc(fb.doc(fb.db, 'pins', id)));
+}
 export async function signIn() {
   const p = new fb.GoogleAuthProvider();
   p.setCustomParameters({ prompt: 'select_account' });
@@ -207,9 +246,18 @@ export function syncAccess() {
   const act = store.data.staff.filter(s => s.active !== false && s.email);
   const emails = [...new Set(act.map(s => lower(s.email)))];
   const managers = [...new Set([lower(a.owner), ...act.filter(s => s.isManager).map(s => lower(s.email))].filter(Boolean))];
-  const body = { owner: a.owner || '', emails, managers };
+  const body = { owner: a.owner || '', emails, managers, owners: (a.owners || []).map(lower).filter(Boolean) };
   store.data.access = body;
   return q(() => fb.setDoc(fb.doc(fb.db, 'config', 'access'), body));
+}
+
+// Email của Owner (chủ Naia): xem / sửa lịch, duyệt đơn và gửi thông báo từ tab Nhân sự của app Naia Retreat.
+export function setOwners(list) {
+  const owners = [...new Set((list || []).map(lower).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
+  const a = { ...(store.data.access || {}), owners };
+  store.data.access = a; changed();
+  if (store.mode === 'demo' || !store.isMgr) return;
+  return q(() => fb.setDoc(fb.doc(fb.db, 'config', 'access'), a));
 }
 
 /* ------------------------- thông báo ------------------------- */

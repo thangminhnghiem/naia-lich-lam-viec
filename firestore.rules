@@ -4,15 +4,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    // Đăng nhập Google (Admin, Owner, nhân viên có email).
+    function signedIn() { return request.auth != null && request.auth.token.get('email', null) != null; }
     function em() { return request.auth.token.email.lower(); }
+    // Nhân viên không có email: đăng nhập bằng tên + PIN qua Apps Script của file Sheet Lịch làm việc
+    // (custom token có claim staffId).
+    function sid() { return request.auth != null ? request.auth.token.get('staffId', '') : ''; }
+    function isPin() { return !signedIn() && sid() != '' && exists(/databases/$(database)/documents/staff/$(sid()))
+      && get(/databases/$(database)/documents/staff/$(sid())).data.get('active', true) != false; }
     function acc() { return get(/databases/$(database)/documents/config/access).data; }
     function isMgr() { return signedIn() && em() in acc().managers; }
-    function isMember() { return signedIn() && (em() in acc().emails || em() in acc().managers); }
+    function isMember() { return (signedIn() && (em() in acc().emails || em() in acc().managers)) || isPin(); }
+    // Owner (chủ Naia): email trong config/access.owners (Admin nhập ở Cài đặt). Dùng tab Nhân sự của app Naia Retreat.
+    function isOwner() { return signedIn() && em() in acc().get('owners', []); }
+    function canRead() { return isMember() || isOwner(); }
+    function isBoss() { return isMgr() || isOwner(); }
+    function ownerDoc(d) { return d.get('byOwner', false) == true; }
 
     // Danh sách email được vào app và danh sách quản lý.
     match /config/access {
-      allow get: if signedIn() && (resource == null || em() in resource.data.emails || em() in resource.data.managers);
+      allow get: if signedIn() && (resource == null || em() in resource.data.emails || em() in resource.data.managers || em() in resource.data.get('owners', []));
       // Người đầu tiên (khi chưa có dữ liệu) tự trở thành quản lý.
       allow create: if signedIn() && !exists(/databases/$(database)/documents/config/access)
         && request.resource.data.owner == em()
@@ -24,64 +35,71 @@ service cloud.firestore {
 
     // Cài đặt chung
     match /config/main {
-      allow read: if isMember();
+      allow read: if canRead();
       allow write: if isMgr();
     }
 
     // Team, nhân sự, lịch tháng: mọi người xem, chỉ quản lý sửa.
-    match /teams/{id} { allow read: if isMember(); allow write: if isMgr(); }
-    match /staff/{id} { allow read: if isMember(); allow write: if isMgr(); }
-    match /sched/{month} { allow read: if isMember(); allow write: if isMgr(); }
+    match /teams/{id} { allow read: if canRead(); allow write: if isMgr(); }
+    match /staff/{id} { allow read: if canRead(); allow write: if isMgr(); }
+    match /sched/{month} { allow read: if canRead(); allow write: if isBoss(); }
 
     // Đơn nghỉ và yêu cầu đổi ca: nhân viên tạo đơn của mình, chỉ quản lý duyệt.
     match /leaves/{id} {
-      allow read: if isMember();
+      allow read: if canRead();
       allow create: if isMember() && request.resource.data.status == 'cho'
-        && (isMgr() || request.resource.data.byEmail == em());
-      allow update: if isMgr();
-      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em() && resource.data.status == 'cho');
+        && (isMgr() || (signedIn() && request.resource.data.byEmail == em()) || (isPin() && request.resource.data.staffId == sid()));
+      allow update: if isBoss();
+      allow delete: if isMgr() || (isMember() && resource.data.status == 'cho'
+        && ((signedIn() && resource.data.byEmail == em()) || (isPin() && resource.data.staffId == sid())));
     }
     match /swaps/{id} {
-      allow read: if isMember();
+      allow read: if canRead();
       allow create: if isMember() && request.resource.data.status == 'cho'
-        && (isMgr() || request.resource.data.byEmail == em());
-      allow update: if isMgr();
-      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em() && resource.data.status == 'cho');
+        && (isMgr() || (signedIn() && request.resource.data.byEmail == em()) || (isPin() && sid() in [request.resource.data.a, request.resource.data.b]));
+      allow update: if isBoss();
+      allow delete: if isMgr() || (isMember() && resource.data.status == 'cho'
+        && ((signedIn() && resource.data.byEmail == em()) || (isPin() && sid() in [resource.data.a, resource.data.b])));
     }
 
     // Bình luận dưới đơn nghỉ / đổi ca: ai trong app cũng viết được, chỉ người viết hoặc quản lý xoá.
     match /comments/{id} {
-      allow read: if isMember();
-      allow create: if isMember() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 500
-        && (request.resource.data.byMgr == false || isMgr());
+      allow read: if canRead();
+      allow create: if canRead() && ((signedIn() && request.resource.data.byEmail == em()) || (isPin() && request.resource.data.by == sid())) && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && (request.resource.data.byMgr == false || isMgr()) && (!ownerDoc(request.resource.data) || isOwner());
       allow update: if false;
-      allow delete: if isMgr() || (isMember() && resource.data.byEmail == em());
+      allow delete: if isMgr() || isOwner() || (signedIn() && isMember() && resource.data.byEmail == em()) || (isPin() && resource.data.by == sid());
     }
 
     // Ghi chú theo ngày trên lịch (ví dụ "Đoàn khách 20 người"): mọi người xem, quản lý ghi.
     match /notes/{id} {
-      allow read: if isMember();
+      allow read: if canRead();
       allow write: if isMgr();
     }
 
     // Lịch sử sửa lịch: chỉ Admin xem và ghi, không ai sửa/xoá được.
     match /logs/{id} {
-      allow read, create: if isMgr();
+      allow read, create: if isBoss();
       allow update, delete: if false;
     }
 
     // Bảng tin: chỉ quản lý đăng, ghim và sửa; mọi người đọc và bình luận (bình luận nằm ở comments).
     match /posts/{id} {
-      allow read: if isMember();
-      allow create: if isMgr() && request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
-      allow update, delete: if isMgr();
-      // Nhân viên chỉ được ghi "Đã đọc" của mình (trường reads)
+      allow read: if canRead();
+      allow create: if request.resource.data.byEmail == em() && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+        && ((isMgr() && !ownerDoc(request.resource.data)) || (isOwner() && ownerDoc(request.resource.data)));
+      // Admin sửa / xoá bài của Admin; Owner sửa / xoá bài của Owner
+      allow update, delete: if (isMgr() && !ownerDoc(resource.data)) || (isOwner() && ownerDoc(resource.data));
+      // Nhân viên chỉ được ghi "Đã đọc" (trường reads)
       allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reads']);
     }
 
+    // Mã PIN của nhân viên (chỉ lưu mã băm). Chỉ Admin xem và đặt lại; Apps Script đọc bằng khoá service account.
+    match /pins/{id} { allow read, write: if isMgr(); }
+
     // Thông báo trong app
     match /notifs/{id} {
-      allow read, create: if isMember();
+      allow read, create: if canRead();
       allow update, delete: if isMgr();
     }
   }
