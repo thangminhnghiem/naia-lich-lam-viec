@@ -1,7 +1,7 @@
 {
-  "name": "Naia Lịch làm việc",
-  "short_name": "Naia Lịch",
-  "description": "Lịch làm việc, nghỉ phép và đổi ca của nhân sự Naia Hội An",
+  "name": "Lịch làm việc và Thông báo",
+  "short_name": "Lịch & Thông báo",
+  "description": "Lịch làm việc, thông báo, nghỉ phép và đổi ca của nhân sự Naia Hội An",
   "lang": "vi",
   "id": "./",
   "start_url": "./",
