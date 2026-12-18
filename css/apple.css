@@ -1,0 +1,152 @@
+/* ===================================================================
+   BẢN THỬ "KIỂU APPLE" — chỉ có tác dụng khi <html class="apple"> (mở link có ?apple)
+   =================================================================== */
+
+/* ---------- Chữ: khoảng cách chữ + chiều cao dòng thay đổi theo cỡ chữ (như SF Pro) ---------- */
+html.apple body { letter-spacing: -0.012em; }
+html.apple .dong .giua span, html.apple .chu-thich, html.apple .ghi { letter-spacing: -0.006em; line-height: 1.38; }
+html.apple .nut-phu, html.apple .dong .giua b, html.apple .trong { letter-spacing: -0.016em; }
+html.apple .ngay-tren, html.apple .hom-nay .nhan { letter-spacing: 0.01em; }
+html.apple .thanh-duoi a { letter-spacing: 0.005em; }
+html.apple .dau-nhom h2, html.apple .sheet-dau b { letter-spacing: -0.022em; line-height: 1.15; }
+html.apple .dau h1, html.apple body.da-cuon .dau h1 { font-size: var(--ap-tieu, 34px); transition: none; letter-spacing: 0.011em; line-height: 1.12; }
+html.apple #tieuDe.dai { font-size: 28px; letter-spacing: 0.012em; }
+html.apple .hom-nay .gio { letter-spacing: 0.01em; }
+
+/* ---------- Phản hồi khi chạm: co nhẹ ngay lúc chạm xuống, nhả ra bằng lò xo ---------- */
+html.apple button:active, html.apple a:active { opacity: 1; }
+html.apple .nut-chinh:active, html.apple .nut-phu:active, html.apple .chip:active, html.apple .thang-bar button:active,
+html.apple .dau-nhom .xem:active, html.apple .them-gc:active, html.apple .nut-tron:active, html.apple .sheet-dau .xong:active { transform: none; filter: none; }
+html.apple :is(button, a, label.chip) { transition: transform var(--ap-bounce-ms) var(--ap-bounce), filter .25s ease, background-color .25s ease; }
+html.apple :is(button, a, label.chip).ap-nhan { transform: scale(.95); filter: brightness(.92); transition: transform .08s ease-out, filter .08s ease-out; }
+html.apple :is(.dong, td.c, .cal .d) { transition: background-color .3s ease; }
+html.apple :is(.dong, td.c, .cal .d).ap-nhan { transform: none; filter: none; background-color: var(--xam-nhat); transition: none; }
+html.apple .thanh-duoi a.ap-nhan { transform: scale(.9); filter: none; }
+
+/* ---------- Thanh dưới: viên kính trượt ---------- */
+html.apple .thanh-duoi { touch-action: none; }
+html.apple .thanh-duoi a { position: relative; z-index: 1; }
+html.apple .thanh-duoi a.on { background: transparent; box-shadow: none; }
+html.apple .ap-kinh {
+  position: absolute; left: 0; z-index: 0; border-radius: 28px; pointer-events: none; will-change: transform, width;
+  background: var(--kinh-chon); box-shadow: inset 0 1px 0 var(--kinh-sang), inset 0 0 0 .5px var(--kinh-vien);
+}
+html.apple .thanh-duoi.ap-re .ap-kinh { background: color-mix(in srgb, var(--chinh) 16%, transparent); transform-origin: center; }
+html.apple .thanh-duoi.ap-re a.on:not(.ap-duoi) { color: var(--chu); }
+html.apple .thanh-duoi a.ap-duoi { color: var(--chinh); }
+
+/* ---------- Bảng trượt: JS điều khiển vị trí, không dùng keyframes cũ ---------- */
+html.apple .sheet[open] { animation: none; will-change: transform; }
+html.apple .sheet::backdrop { background: rgba(0,0,0,.34); opacity: var(--ap-nen, 1); }
+html.apple .sheet.ap-keo { overflow: hidden; }
+html.apple .sheet-keo, html.apple .sheet-dau { touch-action: none; cursor: grab; }
+html.apple .sheet-keo { height: 22px; }
+html.apple .sheet-keo::after { top: 8px; }
+html.apple .sheet-dau { top: 22px; }
+html.apple .sheet-dau .xong { cursor: pointer; }
+
+/* ---------- Lịch tháng: vuốt ngang ---------- */
+html.apple #main .cal { touch-action: pan-y; will-change: transform; }
+
+/* ---------- Thông báo nhỏ (toast): đi lên bằng lò xo, đi ra theo đúng đường vào ---------- */
+html.apple #toast { transform: translate(-50%, 24px) scale(.94); transition: opacity .22s ease, transform var(--ap-bounce-ms) var(--ap-bounce); }
+html.apple #toast.show { transform: translate(-50%, 0) scale(1); }
+
+/* ---------- Vật liệu kính: thanh dưới dày hơn đầu trang (thứ bậc) ---------- */
+html.apple .dau { -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px); }
+html.apple .thanh-duoi { -webkit-backdrop-filter: blur(24px) saturate(200%) brightness(1.04); backdrop-filter: blur(24px) saturate(200%) brightness(1.04); }
+
+/* ---------- Tôn trọng cài đặt trợ năng của máy ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.apple :is(button, a, label.chip), html.apple #toast { transition: opacity .2s ease; }
+  html.apple :is(button, a, label.chip).ap-nhan { transform: none; }
+  html.apple #toast, html.apple #toast.show { transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.apple .dau, html.apple .thanh-duoi, html.apple .nut-tron { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--nen); }
+  html.apple .thanh-duoi::after { display: none; }
+}
+@media (prefers-contrast: more) {
+  html.apple .thanh-duoi, html.apple .nut-tron { border-color: var(--chu); }
+  html.apple .ap-kinh { box-shadow: inset 0 0 0 1.5px var(--chinh); }
+}
+
+/* =================== Màn Lịch (bản thử) =================== */
+/* Tiêu đề tháng to, năm màu nhấn; nút tháng là viên kính tròn */
+html.apple .thang-bar { margin: 4px 0 12px; gap: 8px; }
+html.apple .thang-bar > b { font-size: 26px; font-weight: 750; letter-spacing: -0.01em; line-height: 1.1; }
+html.apple .ap-nam { color: var(--chinh); font-weight: 650; }
+html.apple .thang-bar button { width: 40px; height: 40px; border: 1px solid var(--kinh-vien); background: var(--the); color: var(--chinh); font-size: 20px; box-shadow: 0 1px 0 var(--kinh-sang) inset, 0 2px 8px rgba(0,0,0,.06); }
+html.apple .thang-bar .nay { width: auto; padding: 0 14px; font-size: 14px; font-weight: 650; background: var(--chinh-nhat); }
+
+/* Chip team: chọn thì tô màu team */
+html.apple .ke-ngang .chip { background: var(--the); border: 1px solid transparent; }
+html.apple .ke-ngang .chip.chon { background: color-mix(in srgb, var(--tm, var(--chu)) 18%, var(--nen)); color: var(--chu); border-color: color-mix(in srgb, var(--tm, var(--chu)) 55%, transparent); }
+html.apple .ke-ngang .chip.chon:not(:has(i)) { background: var(--chu); color: var(--nen); }
+html.apple .ke-ngang .chip i { width: 9px; height: 9px; }
+
+/* Dải ngày (Theo ngày): chữ thứ nhỏ ở trên, số trong vòng tròn như app Lịch */
+html.apple .dai-ngay { gap: 2px; }
+html.apple .dai-ngay button { width: 48px; background: transparent; padding: 4px 0 8px; gap: 5px; }
+html.apple .dai-ngay button b { width: 38px; height: 38px; line-height: 38px; border-radius: 50%; font-size: 19px; font-weight: 600; transition: background-color .25s, color .25s; }
+html.apple .dai-ngay button.chon { background: transparent; }
+html.apple .dai-ngay button.chon span { color: var(--chinh); }
+html.apple .dai-ngay button.chon b { background: var(--chinh); color: var(--chu-tren-chinh); box-shadow: 0 4px 12px color-mix(in srgb, var(--chinh) 35%, transparent); }
+html.apple .dai-ngay button.nay:not(.chon) { box-shadow: none; background: transparent; }
+html.apple .dai-ngay button.nay:not(.chon) b { color: var(--chinh); background: var(--chinh-nhat); }
+html.apple .dai-ngay button.thieu::after { bottom: 1px; }
+html.apple .dai-ngay button.co-gc::before { top: 24px; right: 3px; }
+
+/* Theo ngày: thanh giờ màu team dưới tên mỗi người */
+html.apple .team-dau b { font-size: 20px; letter-spacing: -0.02em; }
+html.apple .team-dau i { width: 12px; height: 12px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--tm, #888) 22%, transparent); }
+html.apple .ap-ngay { position: relative; padding-top: 4px; }
+html.apple .ap-thuoc { display: flex; justify-content: space-between; margin: 10px 0 -6px 50px; font-size: 10.5px; font-weight: 600; color: var(--mo); font-family: var(--so); }
+html.apple .ap-ngay .dong { align-items: center; flex-wrap: wrap; row-gap: 0; padding-bottom: 13px; }
+html.apple .ap-ngay .giua { min-width: 0; }
+html.apple .ap-truc { position: relative; flex: 0 0 calc(100% - 50px); margin-left: 50px; height: 8px; margin-top: 2px; border-radius: 4px; background: var(--xam-nhat); overflow: hidden; }
+html.apple .ap-truc s { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--vien); }
+html.apple .ap-truc i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--tm, var(--chinh)); box-shadow: 0 0 8px color-mix(in srgb, var(--tm, var(--chinh)) 45%, transparent); }
+html.apple .ap-ngay .ap-phep .ap-truc { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--phep) 22%, transparent) 0 5px, transparent 5px 10px); }
+html.apple .ap-ngay .ap-off .ap-truc, html.apple .ap-ngay .ap-none .ap-truc { opacity: .55; }
+html.apple .ap-ngay .ap-none .avt, html.apple .ap-ngay .ap-off .avt { filter: grayscale(.7); opacity: .7; }
+html.apple .ap-ngay .ap-lam .ca { background: color-mix(in srgb, var(--tm, var(--chinh)) 16%, transparent); color: color-mix(in srgb, var(--tm, var(--chinh)) 70%, var(--chu)); }
+
+/* Cả tháng: bảng nhẹ, không kẻ ô; ca là viên bo tròn màu team; cột hôm nay nổi bật */
+html.apple .ap-bang { background: var(--the); border-radius: 22px; padding: 4px 0 6px; box-shadow: 0 1px 0 var(--kinh-sang) inset; }
+html.apple .ap-bang .g th, html.apple .ap-bang .g td { border-right: 0; border-bottom: 0; }
+html.apple .ap-bang .g thead th { padding: 8px 2px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .02em; }
+html.apple .ap-bang .g thead th b { width: 30px; height: 30px; line-height: 30px; margin: 3px auto 0; border-radius: 50%; font-size: 16px; font-weight: 650; text-transform: none; }
+html.apple .ap-bang .g thead th.nay { background: transparent; color: var(--chinh); }
+html.apple .ap-bang .g thead th.nay b { background: var(--chinh); color: var(--chu-tren-chinh); box-shadow: 0 4px 12px color-mix(in srgb, var(--chinh) 35%, transparent); }
+html.apple .ap-bang .g th.cn { background: transparent; color: var(--gap); }
+html.apple .ap-bang .g thead th.nm { vertical-align: bottom; padding-bottom: 12px; text-transform: none; font-size: 12px; }
+html.apple .ap-bang .g .nm { background: var(--the); box-shadow: 6px 0 10px -8px rgba(0,0,0,.25); }
+html.apple .ap-bang .g td.nay { box-shadow: none; background: color-mix(in srgb, var(--chinh) 7%, transparent); }
+html.apple .ap-bang .g tbody tr:last-child td.nay { box-shadow: none; }
+html.apple .ap-bang .g tr.tdau td { background: transparent; height: 40px; vertical-align: bottom; padding-bottom: 4px; }
+html.apple .ap-bang .g tr.tdau .nm { background: var(--the); font-size: 15px; font-weight: 750; box-shadow: none !important; }
+html.apple .ap-cham { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 0; background: var(--tm, #888); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tm, #888) 22%, transparent); }
+html.apple .ap-bang .g td.c { border: 2px solid transparent; border-radius: 11px; background-clip: padding-box; transition: transform .25s, background-color .25s; }
+html.apple .ap-bang .g td.c.nay { background-color: transparent; }
+html.apple .ap-bang .g td.c.t-lam { background-color: color-mix(in srgb, var(--tm, var(--chinh)) 20%, var(--the)); color: color-mix(in srgb, var(--tm, var(--chinh)) 62%, var(--chu)); box-shadow: inset 3px 0 0 var(--tm, var(--chinh)); }
+html.apple .ap-bang .g td.c.t-off { background-color: transparent; color: color-mix(in srgb, var(--mo) 80%, transparent); font-weight: 500; }
+html.apple .ap-bang .g td.c.t-phep { background-color: color-mix(in srgb, var(--phep) 18%, var(--the)); }
+html.apple .ap-bang .g td.c.t-none { background-color: transparent; }
+html.apple .ap-bang .g td.c.t-none::after { content: ""; display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--vien); }
+html.apple .ap-bang .g td.c.lt { box-shadow: inset 0 -4px 0 var(--tc, #b26a00); }
+html.apple .ap-bang .g td.c.ap-nhan { transform: scale(.92); }
+html.apple .ap-bang .g tr.cov td { font-size: 11px; font-weight: 650; font-family: var(--so); }
+html.apple .ap-bang .g tr.cov td.thieu { background: transparent; }
+html.apple .ap-bang .g tr.cov td.thieu { color: var(--gap); }
+/* Thiếu người: gọn 1 dòng, bấm để mở */
+html.apple .ap-thieu { margin: 4px 0 12px; border-radius: 16px; background: color-mix(in srgb, var(--gap) 9%, var(--the)); overflow: hidden; }
+html.apple .ap-thieu summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; font-size: 15px; }
+html.apple .ap-thieu summary::-webkit-details-marker { display: none; }
+html.apple .ap-thieu summary i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gap); color: #fff; font-style: normal; font-weight: 800; font-size: 13px; }
+html.apple .ap-thieu summary span { margin-left: auto; color: var(--mo); font-size: 13.5px; }
+html.apple .ap-thieu summary::after { content: "›"; color: var(--mo); font-size: 20px; transition: transform .3s var(--ap-spring); }
+html.apple .ap-thieu[open] summary::after { transform: rotate(90deg); }
+html.apple .ap-thieu div { padding: 0 14px 12px 46px; font-size: 13.5px; line-height: 1.45; }
+html.apple .ap-thieu div p { margin: 0 0 6px; }
+html.apple .ap-bang .g td.tot { font-family: var(--so); color: var(--mo); }

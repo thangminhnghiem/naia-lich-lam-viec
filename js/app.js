@@ -1055,3 +1055,10 @@ document.addEventListener('wheel', e => {
   if (k.scrollWidth <= k.clientWidth) return;
   k.scrollLeft += e.deltaY; e.preventDefault();
 }, { passive: false });
+
+// Bản thử giao diện "kiểu Apple" (chuyển động lò xo, vuốt để đóng…): mở link có ?apple để bật (máy nhớ), ?apple=0 để tắt.
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.has('apple')) localStorage.setItem('naia-apple', q.get('apple') === '0' ? '' : '1');
+  if (localStorage.getItem('naia-apple')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/apple.css'; document.head.append(l); import('./apple.js'); }
+} catch (e) {}
