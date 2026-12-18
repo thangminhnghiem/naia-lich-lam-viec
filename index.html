@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="apple">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -16,8 +16,6 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/apple.css">
-<script>/* Giao diện kiểu Apple: mặc định bật; ?apple=0 tắt, ?apple bật lại (máy nhớ) */
-try { var q = new URLSearchParams(location.search); if (q.has('apple')) localStorage.setItem('naia-apple-tat', q.get('apple') === '0' ? '1' : ''); if (!localStorage.getItem('naia-apple-tat')) document.documentElement.classList.add('apple'); } catch (e) { document.documentElement.classList.add('apple'); }</script>
 <link rel="modulepreload" href="js/app.js">
 <link rel="modulepreload" href="js/store.js">
 <link rel="modulepreload" href="js/config.js">

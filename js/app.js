@@ -1056,6 +1056,5 @@ document.addEventListener('wheel', e => {
   k.scrollLeft += e.deltaY; e.preventDefault();
 }, { passive: false });
 
-// Giao diện "kiểu Apple" (chuyển động lò xo, vuốt để đóng, màn Lịch màu team…): bật mặc định từ 18/12.
-// Lớp .apple được gắn sớm trong index.html; ?apple=0 tắt (máy nhớ), ?apple bật lại.
-if (document.documentElement.classList.contains('apple')) import('./apple.js');
+// Giao diện "kiểu Apple" (chuyển động lò xo, vuốt để đóng, màn Lịch màu team…): giao diện chính từ 18/12.
+import('./apple.js');
