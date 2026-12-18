@@ -1,0 +1,72 @@
+/* ===================================================================
+   BẢN THỬ "KIỂU APPLE" — chỉ có tác dụng khi <html class="apple"> (mở link có ?apple)
+   =================================================================== */
+
+/* ---------- Chữ: khoảng cách chữ + chiều cao dòng thay đổi theo cỡ chữ (như SF Pro) ---------- */
+html.apple body { letter-spacing: -0.012em; }
+html.apple .dong .giua span, html.apple .chu-thich, html.apple .ghi { letter-spacing: -0.006em; line-height: 1.38; }
+html.apple .nut-phu, html.apple .dong .giua b, html.apple .trong { letter-spacing: -0.016em; }
+html.apple .ngay-tren, html.apple .hom-nay .nhan { letter-spacing: 0.01em; }
+html.apple .thanh-duoi a { letter-spacing: 0.005em; }
+html.apple .dau-nhom h2, html.apple .sheet-dau b { letter-spacing: -0.022em; line-height: 1.15; }
+html.apple .dau h1, html.apple body.da-cuon .dau h1 { font-size: var(--ap-tieu, 34px); transition: none; letter-spacing: 0.011em; line-height: 1.12; }
+html.apple #tieuDe.dai { font-size: 28px; letter-spacing: 0.012em; }
+html.apple .hom-nay .gio { letter-spacing: 0.01em; }
+
+/* ---------- Phản hồi khi chạm: co nhẹ ngay lúc chạm xuống, nhả ra bằng lò xo ---------- */
+html.apple button:active, html.apple a:active { opacity: 1; }
+html.apple .nut-chinh:active, html.apple .nut-phu:active, html.apple .chip:active, html.apple .thang-bar button:active,
+html.apple .dau-nhom .xem:active, html.apple .them-gc:active, html.apple .nut-tron:active, html.apple .sheet-dau .xong:active { transform: none; filter: none; }
+html.apple :is(button, a, label.chip) { transition: transform var(--ap-bounce-ms) var(--ap-bounce), filter .25s ease, background-color .25s ease; }
+html.apple :is(button, a, label.chip).ap-nhan { transform: scale(.95); filter: brightness(.92); transition: transform .08s ease-out, filter .08s ease-out; }
+html.apple :is(.dong, td.c, .cal .d) { transition: background-color .3s ease; }
+html.apple :is(.dong, td.c, .cal .d).ap-nhan { transform: none; filter: none; background-color: var(--xam-nhat); transition: none; }
+html.apple .thanh-duoi a.ap-nhan { transform: scale(.9); filter: none; }
+
+/* ---------- Thanh dưới: viên kính trượt ---------- */
+html.apple .thanh-duoi { touch-action: none; }
+html.apple .thanh-duoi a { position: relative; z-index: 1; }
+html.apple .thanh-duoi a.on { background: transparent; box-shadow: none; }
+html.apple .ap-kinh {
+  position: absolute; left: 0; z-index: 0; border-radius: 28px; pointer-events: none; will-change: transform, width;
+  background: var(--kinh-chon); box-shadow: inset 0 1px 0 var(--kinh-sang), inset 0 0 0 .5px var(--kinh-vien);
+}
+html.apple .thanh-duoi.ap-re .ap-kinh { background: color-mix(in srgb, var(--chinh) 16%, transparent); transform-origin: center; }
+html.apple .thanh-duoi.ap-re a.on:not(.ap-duoi) { color: var(--chu); }
+html.apple .thanh-duoi a.ap-duoi { color: var(--chinh); }
+
+/* ---------- Bảng trượt: JS điều khiển vị trí, không dùng keyframes cũ ---------- */
+html.apple .sheet[open] { animation: none; will-change: transform; }
+html.apple .sheet::backdrop { background: rgba(0,0,0,.34); opacity: var(--ap-nen, 1); }
+html.apple .sheet.ap-keo { overflow: hidden; }
+html.apple .sheet-keo, html.apple .sheet-dau { touch-action: none; cursor: grab; }
+html.apple .sheet-keo { height: 22px; }
+html.apple .sheet-keo::after { top: 8px; }
+html.apple .sheet-dau { top: 22px; }
+html.apple .sheet-dau .xong { cursor: pointer; }
+
+/* ---------- Lịch tháng: vuốt ngang ---------- */
+html.apple #main .cal { touch-action: pan-y; will-change: transform; }
+
+/* ---------- Thông báo nhỏ (toast): đi lên bằng lò xo, đi ra theo đúng đường vào ---------- */
+html.apple #toast { transform: translate(-50%, 24px) scale(.94); transition: opacity .22s ease, transform var(--ap-bounce-ms) var(--ap-bounce); }
+html.apple #toast.show { transform: translate(-50%, 0) scale(1); }
+
+/* ---------- Vật liệu kính: thanh dưới dày hơn đầu trang (thứ bậc) ---------- */
+html.apple .dau { -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px); }
+html.apple .thanh-duoi { -webkit-backdrop-filter: blur(24px) saturate(200%) brightness(1.04); backdrop-filter: blur(24px) saturate(200%) brightness(1.04); }
+
+/* ---------- Tôn trọng cài đặt trợ năng của máy ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.apple :is(button, a, label.chip), html.apple #toast { transition: opacity .2s ease; }
+  html.apple :is(button, a, label.chip).ap-nhan { transform: none; }
+  html.apple #toast, html.apple #toast.show { transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.apple .dau, html.apple .thanh-duoi, html.apple .nut-tron { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--nen); }
+  html.apple .thanh-duoi::after { display: none; }
+}
+@media (prefers-contrast: more) {
+  html.apple .thanh-duoi, html.apple .nut-tron { border-color: var(--chu); }
+  html.apple .ap-kinh { box-shadow: inset 0 0 0 1.5px var(--chinh); }
+}
