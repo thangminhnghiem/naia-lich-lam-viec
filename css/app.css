@@ -37,6 +37,7 @@ svg.ve.sf { fill: currentColor; stroke: none; } /* icon kiểu SF Symbols (bộ 
 .thanh-duoi a svg.bat, .thanh-duoi a.on svg.tat { display: none; }
 .thanh-duoi a.on svg.bat { display: block; }
 .cm-form .nut-chinh svg.ve.sf { width: 20px; height: 20px; }
+.thanh-duoi a[data-v="toi"] svg.ve { width: 24px; height: 24px; stroke-width: 2; } .thanh-duoi a.on[data-v="toi"] svg.ve { stroke-width: 2.3; } /* logo Naia giữ nguyên hình, nét đậm hơn cho hợp bộ icon mới */
 
 /* ---------- Đầu trang: tiêu đề lớn, nền mờ ---------- */
 .dau {
