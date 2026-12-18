@@ -1,0 +1,174 @@
+/* ===================================================================
+   BẢN THỬ "LIQUID GLASS" (kính lỏng) — chỉ có tác dụng khi <html class="glass">
+   Bật: mở link có ?glass (máy nhớ). Tắt: ?glass=0.
+   Ý tưởng lấy từ mẫu Thang chọn: tấm kính mờ nhiều lớp, mặt bóng mềm, ánh sáng dịu,
+   màu xám trầm + điểm nhấn xanh Naia, có chiều sâu. Không đụng dữ liệu, không đổi bố cục.
+   =================================================================== */
+
+html.glass {
+  /* Kính: nền trong + viền sáng + bóng mềm */
+  --g-nen: rgba(255,255,255,.52);
+  --g-nen-dam: rgba(255,255,255,.72);
+  --g-vien: rgba(255,255,255,.75);
+  --g-sang: rgba(255,255,255,.95);
+  --g-bong: 0 1px 2px rgba(30,40,60,.04), 0 8px 24px rgba(30,40,60,.07);
+  --g-mo: blur(22px) saturate(170%);
+  --g-mo-day: blur(34px) saturate(190%);
+  --g-ban: #f4f6f8; /* màu đặc cho cột tên dính khi cuộn ngang */
+  --kinh: rgba(255,255,255,.42); --kinh-vien: rgba(255,255,255,.85); --kinh-sang: #fff;
+  --kinh-chon: rgba(255,255,255,.7);
+  /* Nền ánh sáng dịu: xám trầm, vài vệt xanh Naia rất nhạt */
+  --g-trang-tri:
+    radial-gradient(60% 40% at 12% 8%, rgba(44,110,143,.30), transparent 70%),
+    radial-gradient(55% 38% at 95% 30%, rgba(140,160,185,.42), transparent 70%),
+    radial-gradient(70% 45% at 30% 92%, rgba(44,110,143,.22), transparent 70%),
+    linear-gradient(180deg, #eef1f4 0%, #e7eaee 55%, #eceef1 100%);
+}
+@media (prefers-color-scheme: dark) {
+  html.glass {
+    --g-nen: rgba(255,255,255,.07);
+    --g-nen-dam: rgba(40,44,52,.62);
+    --g-vien: rgba(255,255,255,.14);
+    --g-sang: rgba(255,255,255,.22);
+    --g-bong: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    --g-ban: #1b1e24;
+    --kinh: rgba(255,255,255,.08); --kinh-vien: rgba(255,255,255,.16); --kinh-sang: rgba(255,255,255,.26);
+    --kinh-chon: rgba(255,255,255,.16);
+    --g-trang-tri:
+      radial-gradient(60% 40% at 12% 6%, rgba(124,196,228,.20), transparent 70%),
+      radial-gradient(55% 38% at 95% 34%, rgba(110,120,150,.26), transparent 70%),
+      radial-gradient(70% 45% at 25% 95%, rgba(44,110,143,.28), transparent 70%),
+      linear-gradient(180deg, #0d0f13 0%, #111419 55%, #0b0d10 100%);
+  }
+}
+
+/* ---------- Nền: lớp ánh sáng cố định phía sau (kính cần có gì đó để làm mờ) ---------- */
+html.glass, html.glass body { background: transparent; }
+html.glass body::before {
+  content: ""; position: fixed; inset: -10vh -10vw; z-index: -1; pointer-events: none;
+  background: var(--g-trang-tri);
+}
+
+/* ---------- Tấm kính dùng chung cho thẻ và khối ---------- */
+html.glass :is(.the, .ds, .don, .o-so, .cal, .ls, .ap-bang, .bang, .bl-giua, .tom-tat span, .ap-thieu, .bao) {
+  background: var(--g-nen);
+  -webkit-backdrop-filter: var(--g-mo); backdrop-filter: var(--g-mo);
+  border: .5px solid var(--g-vien);
+  box-shadow: inset 0 1px 0 var(--g-sang), var(--g-bong);
+}
+html.glass .ap-thieu { background: color-mix(in srgb, var(--gap) 8%, var(--g-nen)); }
+
+/* Thẻ "hôm nay": kính có ánh xanh, bóng mềm, viền sáng như mặt thẻ bóng */
+html.glass .hom-nay {
+  position: relative; overflow: hidden;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--chinh) 22%, transparent), var(--g-nen) 62%);
+  -webkit-backdrop-filter: var(--g-mo-day); backdrop-filter: var(--g-mo-day);
+  border: .5px solid var(--g-vien);
+  box-shadow: inset 0 1px 0 var(--g-sang), inset 0 -1px 0 rgba(255,255,255,.12), var(--g-bong);
+}
+html.glass .hom-nay::after { /* vệt sáng chéo như mặt kính bóng */
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(115deg, rgba(255,255,255,.35) 0%, transparent 32%);
+  mix-blend-mode: soft-light;
+}
+
+/* Cột tên dính khi cuộn ngang bảng tháng: phải gần như đặc để chữ không đè lên nhau */
+html.glass .g .nm, html.glass .ap-bang .g .nm, html.glass .ap-bang .g tr.tdau .nm { background: var(--g-ban); }
+html.glass .ap-bang .g td.c.t-lam { background-color: color-mix(in srgb, var(--tm, var(--chinh)) 22%, rgba(255,255,255,.35)); }
+@media (prefers-color-scheme: dark) {
+  html.glass .ap-bang .g td.c.t-lam { background-color: color-mix(in srgb, var(--tm, var(--chinh)) 26%, rgba(255,255,255,.04)); }
+}
+
+/* ---------- Nút nhỏ, chip, ô ngày: viên kính ---------- */
+html.glass :where(.chip, .thang-bar button, .sheet-dau .xong, .dai-ngay button.nay:not(.chon) b) {
+  background: var(--kinh);
+  -webkit-backdrop-filter: blur(14px) saturate(180%); backdrop-filter: blur(14px) saturate(180%);
+  border: .5px solid var(--kinh-vien);
+  box-shadow: inset 0 1px 0 var(--kinh-sang), 0 2px 8px rgba(30,40,60,.06);
+}
+html.glass .ke-ngang .chip.chon { background: color-mix(in srgb, var(--tm, var(--chu)) 20%, var(--g-nen-dam)); border-color: color-mix(in srgb, var(--tm, var(--chu)) 50%, transparent); }
+html.glass .ke-ngang .chip.chon:not(:has(i)) { background: var(--chu); color: var(--nen); border-color: transparent; }
+html.glass .thang-bar .nay { background: color-mix(in srgb, var(--chinh) 16%, var(--kinh)); }
+
+/* Nút chính: kính màu xanh, có ánh sáng ở mép trên */
+html.glass .nut-chinh {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chinh) 88%, #fff), var(--chinh));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px color-mix(in srgb, var(--chinh) 32%, transparent);
+}
+html.glass .nut-phu { background: var(--kinh); border: .5px solid var(--kinh-vien); box-shadow: inset 0 1px 0 var(--kinh-sang); }
+
+/* ---------- Đầu trang: kính mỏng, chỉ hiện khi đã cuộn ---------- */
+html.glass .dau { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; transition: background-color .25s ease; }
+html.glass body.da-cuon .dau {
+  background: color-mix(in srgb, var(--g-nen-dam) 70%, transparent);
+  -webkit-backdrop-filter: var(--g-mo-day); backdrop-filter: var(--g-mo-day);
+  box-shadow: 0 .5px 0 var(--g-vien);
+}
+html.glass .nut-tron { background: var(--kinh); border-color: var(--kinh-vien); box-shadow: inset 0 1px 0 var(--kinh-sang), var(--g-bong); }
+html.glass .cham { border-color: transparent; }
+
+/* ---------- Thanh dưới: kính lỏng dày, viền sáng đổi theo ánh sáng ---------- */
+html.glass .thanh-duoi {
+  background: var(--kinh);
+  border: .5px solid var(--kinh-vien);
+  -webkit-backdrop-filter: blur(26px) saturate(210%) brightness(1.05); backdrop-filter: blur(26px) saturate(210%) brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 var(--kinh-sang),
+    inset 0 -1px 0 rgba(255,255,255,.18),
+    0 18px 40px rgba(20,30,50,.16), 0 3px 10px rgba(20,30,50,.08);
+}
+html.glass .thanh-duoi::after { /* ánh sáng phản chiếu ở nửa trên + vệt sáng mép */
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.42), transparent 55%),
+    radial-gradient(120% 90% at 50% -30%, rgba(255,255,255,.35), transparent 60%);
+}
+@media (prefers-color-scheme: dark) {
+  html.glass .thanh-duoi::after { background: linear-gradient(180deg, rgba(255,255,255,.12), transparent 55%); }
+  html.glass .thanh-duoi { box-shadow: inset 0 1px 0 var(--kinh-sang), 0 18px 40px rgba(0,0,0,.5); }
+}
+/* Viên kính trượt (tab đang chọn): giọt kính trong, có ánh xanh nhẹ */
+html.glass .ap-kinh {
+  background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.35));
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 .5px rgba(255,255,255,.9), 0 4px 14px rgba(20,30,50,.12);
+}
+@media (prefers-color-scheme: dark) {
+  html.glass .ap-kinh {
+    background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 .5px rgba(255,255,255,.18), 0 4px 14px rgba(0,0,0,.35);
+  }
+}
+
+/* ---------- Bảng trượt và hộp hỏi: tấm kính lớn nổi lên trên nền mờ ---------- */
+html.glass .sheet, html.glass .hop {
+  background: var(--g-nen-dam);
+  -webkit-backdrop-filter: var(--g-mo-day); backdrop-filter: var(--g-mo-day);
+  border: .5px solid var(--g-vien);
+  box-shadow: inset 0 1px 0 var(--g-sang), 0 -10px 40px rgba(20,30,50,.18);
+}
+html.glass .sheet::backdrop, html.glass .hop::backdrop {
+  background: rgba(20,28,40,.22);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+html.glass :is(.sheet-keo, .sheet-dau) { background: transparent; }
+/* Ô nhập trong bảng trượt: kính trắng đục hơn để dễ đọc */
+html.glass .sheet :is(input, select, textarea, .chk), html.glass .hop input {
+  background: rgba(255,255,255,.55); border: .5px solid var(--g-vien);
+}
+@media (prefers-color-scheme: dark) {
+  html.glass .sheet :is(input, select, textarea, .chk), html.glass .hop input { background: rgba(255,255,255,.08); }
+}
+html.glass .sheet .ds, html.glass .sheet .the { background: rgba(255,255,255,.4); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-color-scheme: dark) { html.glass .sheet .ds, html.glass .sheet .the { background: rgba(255,255,255,.06); } }
+
+/* ---------- Thông báo nhỏ ---------- */
+html.glass #toast { -webkit-backdrop-filter: var(--g-mo-day); backdrop-filter: var(--g-mo-day); }
+
+/* ---------- Trợ năng: giảm trong suốt → kính thành nền đặc; tăng tương phản → viền rõ ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  html.glass body::before { background: var(--nen); }
+  html.glass * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html.glass :is(.the, .ds, .don, .o-so, .cal, .ls, .ap-bang, .bl-giua, .tom-tat span, .hom-nay, .thanh-duoi, .nut-tron, .chip, .sheet, .hop) { background: var(--the); }
+}
+@media (prefers-contrast: more) {
+  html.glass :is(.the, .ds, .don, .o-so, .cal, .ls, .ap-bang, .hom-nay, .thanh-duoi, .sheet) { border: 1px solid var(--chu); }
+}

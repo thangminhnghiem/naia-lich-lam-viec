@@ -16,6 +16,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/apple.css">
+<link rel="stylesheet" href="css/glass.css">
+<script>/* Bản thử Liquid Glass: ?glass bật (máy nhớ), ?glass=0 tắt */
+try { const q = new URLSearchParams(location.search), k = 'naia-glass';
+  if (q.has('glass')) q.get('glass') === '0' ? localStorage.removeItem(k) : localStorage.setItem(k, '1');
+  if (localStorage.getItem(k)) document.documentElement.classList.add('glass'); } catch (e) {}</script>
 <link rel="modulepreload" href="js/app.js">
 <link rel="modulepreload" href="js/store.js">
 <link rel="modulepreload" href="js/config.js">
