@@ -1056,9 +1056,6 @@ document.addEventListener('wheel', e => {
   k.scrollLeft += e.deltaY; e.preventDefault();
 }, { passive: false });
 
-// Bản thử giao diện "kiểu Apple" (chuyển động lò xo, vuốt để đóng…): mở link có ?apple để bật (máy nhớ), ?apple=0 để tắt.
-try {
-  const q = new URLSearchParams(location.search);
-  if (q.has('apple')) localStorage.setItem('naia-apple', q.get('apple') === '0' ? '' : '1');
-  if (localStorage.getItem('naia-apple')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/apple.css'; document.head.append(l); import('./apple.js'); }
-} catch (e) {}
+// Giao diện "kiểu Apple" (chuyển động lò xo, vuốt để đóng, màn Lịch màu team…): bật mặc định từ 18/12.
+// Lớp .apple được gắn sớm trong index.html; ?apple=0 tắt (máy nhớ), ?apple bật lại.
+if (document.documentElement.classList.contains('apple')) import('./apple.js');
