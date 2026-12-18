@@ -260,3 +260,57 @@ const DP = HTMLDialogElement.prototype, realOpen = d => Object.getOwnPropertyDes
   addEventListener('scroll', () => { if (!q) { q = true; requestAnimationFrame(upd); } }, { passive: true });
   upd();
 })();
+
+/* ======================= 7. Màn Lịch: màu theo team, thanh giờ kiểu app Lịch của Apple ======================= */
+(() => {
+  const main = $('#main');
+  const toMin = (h, m) => Number(h) * 60 + Number(m || 0);
+  const RANGE = /(\d{1,2})(?:[:h](\d{2}))?\s*[-–]\s*(\d{1,2})(?:[:h](\d{2}))?/g;
+  const A = 6 * 60, B = 24 * 60; // trục giờ 6:00 → 24:00
+  const pct = m => Math.max(0, Math.min(100, (m - A) / (B - A) * 100));
+  function enhance() {
+    // Hộp "Thiếu người" dài: gọn thành 1 dòng, bấm để mở
+    main.querySelectorAll('p.bao.do:not(.ap-xong)').forEach(p => {
+      const b = p.querySelector('b'); if (!b || b.textContent !== 'Thiếu người') return; p.classList.add('ap-xong');
+      const lines = p.innerHTML.split('<br>').slice(1), n = lines.length;
+      const d = document.createElement('details'); d.className = 'ap-thieu';
+      d.innerHTML = `<summary><i>!</i><b>Thiếu người</b><span>${n} team · bấm để xem</span></summary><div>${lines.map(l => `<p>${l.replace(/^([^:]+):/, '<b>$1</b>')}</p>`).join('')}</div>`;
+      p.replaceWith(d);
+    });
+    // Tiêu đề tháng: "Tháng 12" to + năm màu nhấn
+    main.querySelectorAll('.thang-bar > b:not(.ap-xong)').forEach(b => {
+      const m = b.textContent.match(/^Tháng (\d+)\/(\d+)$/); b.classList.add('ap-xong');
+      if (m) b.innerHTML = `Tháng ${m[1]} <span class="ap-nam">${m[2]}</span>`;
+    });
+    // Màu team cho từng chip đang chọn
+    main.querySelectorAll('.ke-ngang .chip').forEach(c => { const i = c.querySelector('i'); if (i) c.style.setProperty('--tm', i.style.background); });
+    // Bảng cả tháng: mỗi hàng mang màu team của nhóm mình
+    const names = {}; main.querySelectorAll('.ke-ngang .chip[data-team]').forEach(c => { const i = c.querySelector('i'); if (i) names[c.textContent.trim()] = i.style.background; });
+    main.querySelectorAll('table.g:not(.ap-xong)').forEach(t => {
+      t.classList.add('ap-xong'); t.closest('.bang').classList.add('ap-bang'); let col = '';
+      t.querySelectorAll('tbody tr').forEach(tr => {
+        if (tr.classList.contains('tdau')) { const nm = tr.querySelector('.nm'); col = names[nm.textContent.trim()] || ''; nm.innerHTML = `<i class="ap-cham"></i>${nm.innerHTML}`; }
+        if (col) tr.style.setProperty('--tm', col);
+      });
+    });
+    // Theo ngày: thanh giờ dưới tên mỗi người, màu team
+    main.querySelectorAll('.team-dau').forEach(h => {
+      const i = h.querySelector('i'), col = i ? i.style.background : ''; const ds = h.nextElementSibling;
+      if (!ds || !ds.classList.contains('ds') || ds.classList.contains('ap-xong')) return;
+      ds.classList.add('ap-xong', 'ap-ngay'); h.style.setProperty('--tm', col); ds.style.setProperty('--tm', col);
+      ds.querySelectorAll('.dong').forEach(r => {
+        const ca = r.querySelector('.ca'), g = r.querySelector('.giua'); if (!ca || !g) return;
+        const segs = [...ca.textContent.matchAll(RANGE)].map(m => { let a = toMin(m[1], m[2]), b = toMin(m[3], m[4]); if (b <= a) b += 1440; return [a, Math.min(b, B)]; });
+        const kind = ca.classList.contains('t-phep') ? 'phep' : ca.classList.contains('t-off') ? 'off' : segs.length ? 'lam' : 'none';
+        r.classList.add('ap-' + kind);
+        const bar = document.createElement('div'); bar.className = 'ap-truc'; bar.setAttribute('aria-hidden', 'true');
+        bar.innerHTML = '<s style="left:33.33%"></s><s style="left:66.67%"></s>' + segs.map(([a, b]) => `<i style="left:${pct(a)}%;width:${Math.max(2, pct(b) - pct(a))}%"></i>`).join('');
+        r.append(bar);
+      });
+      // thước giờ phía trên mỗi team
+      if (!h.querySelector('.ap-thuoc')) { const t = document.createElement('div'); t.className = 'ap-thuoc'; t.innerHTML = '<span>6h</span><span>12h</span><span>18h</span><span>24h</span>'; ds.prepend(t); }
+    });
+  }
+  new MutationObserver(enhance).observe(main, { childList: true });
+  enhance();
+})();
