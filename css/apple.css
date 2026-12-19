@@ -46,7 +46,7 @@ html.apple .sheet-dau { top: 22px; }
 html.apple .sheet-dau .xong { cursor: pointer; }
 
 /* ---------- Lịch tháng: vuốt ngang ---------- */
-html.apple #main .cal { touch-action: pan-y; will-change: transform; }
+html.apple #main .cal { touch-action: pan-y pinch-zoom; will-change: transform; }
 
 /* ---------- Thông báo nhỏ (toast): đi lên bằng lò xo, đi ra theo đúng đường vào ---------- */
 html.apple #toast { transform: translate(-50%, 24px) scale(.94); transition: opacity .22s ease, transform var(--ap-bounce-ms) var(--ap-bounce); }
