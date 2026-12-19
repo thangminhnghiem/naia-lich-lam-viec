@@ -492,7 +492,7 @@ body { font-size: 17px; }
 }
 
 /* ===== Bài của Owner (đăng từ app Naia Retreat) ===== */
-:root { --owner: #a26a12; --owner-nhat: color-mix(in srgb, #c9952e 16%, transparent); }
+:root { --owner: #8a5a0c; --owner-nhat: color-mix(in srgb, #c9952e 16%, transparent); }
 @media (prefers-color-scheme: dark) { :root { --owner: #e0b25a; } }
 .avt.avt-owner { background: var(--owner); color: #fff; }
 .n-owner { background: var(--owner-nhat); color: var(--owner); }
@@ -512,7 +512,7 @@ body { font-size: 17px; }
 .avt.avt-owner, .bai .avt.avt-owner { color: #fff; }
 .ten-owner { color: var(--owner); }
 .so-doc { padding: 10px 14px; }
-.avt.avt-owner { background: #a26a12; }
+.avt.avt-owner { background: #8a5a0c; }
 
 /* Tên app dài ở màn đăng nhập: cho xuống dòng, chữ nhỏ hơn (09/12) */
 #tieuDe.dai { white-space: normal; overflow: visible; text-overflow: clip; font-size: 28px; line-height: 1.15; }
@@ -535,3 +535,7 @@ body { font-size: 17px; }
   .g td.tot, .g th.tot { width: 48px; min-width: 48px; }
   .bang { margin: 0; }
 }
+
+/* Soát giao diện 19/12 (Vercel + Impeccable): cho phóng to bằng 2 ngón tay nên ô nhập phải ≥ 16px,
+   không thì iPhone tự phóng to khi bấm vào ô. */
+input, select, textarea { font-size: max(16px, 1em); }
