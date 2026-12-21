@@ -1,5 +1,6 @@
 import { store, init, put, del, setCfg, setOwners, loadNames, pinLogin, setPinHash, setMonth, getMonth, watchMonth, signIn, signOut, setupFirst, notify, syncAccess, setDemoAs, resetDemo, setErrorHandler, lower } from './store.js';
 import { HOLIDAYS as HOL } from './holidays.js';
+import { setupViec, vViec, viecClick, viecSubmit, showViecTab, soViec } from './viec.js';
 
 /* ======================= tiện ích ======================= */
 const $ = s => document.querySelector(s);
@@ -133,9 +134,9 @@ const hm = iso => { const t = new Date(iso); return isNaN(t) ? '' : `${pad(t.get
 const postsSorted = () => [...D().posts].filter(forMe).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
 
 /* ======================= khung trang ======================= */
-const VIEWS = ['toi', 'lich', 'tin', 'nghi', 'doica', 'nhansu', 'thongbao'];
-const TITLES = { toi: 'Của tôi', lich: 'Lịch làm việc', tin: 'Bảng tin', nghi: 'Nghỉ phép', doica: 'Đổi ca', nhansu: 'Nhân sự', thongbao: 'Thông báo' };
-const view = () => { const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : 'toi'; return v === 'nhansu' && !store.isMgr ? 'toi' : v; };
+const VIEWS = ['toi', 'lich', 'viec', 'tin', 'nghi', 'doica', 'nhansu', 'thongbao'];
+const TITLES = { toi: 'Của tôi', lich: 'Lịch làm việc', viec: 'Việc của tôi', tin: 'Bảng tin', nghi: 'Nghỉ phép', doica: 'Đổi ca', nhansu: 'Nhân sự', thongbao: 'Thông báo' };
+const view = () => { const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : 'toi'; return (v === 'nhansu' && !store.isMgr) || (v === 'viec' && !showViecTab()) ? 'toi' : v; };
 
 function render() {
   const st = store.auth.state;
@@ -147,15 +148,17 @@ function render() {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (v === 'doica' ? 'nghi' : !store.isMgr && (v === 'nghi') ? 'toi' : v)));
   $('#navNs').hidden = !store.isMgr;
   $('#navDon').hidden = !store.isMgr; // nhân viên: đơn nằm trong Của tôi
+  $('#navViec').hidden = !showViecTab(); // việc Hương giao: chỉ người có việc, team Marketing, Admin
   const badge = (el, n) => { el.hidden = !n; el.textContent = n > 9 ? '9+' : n; };
   badge($('#soTin'), postsSorted().filter(mustAck).length);
+  badge($('#soViec'), v === 'viec' ? 0 : soViec());
   badge($('#soDon'), store.isMgr ? D().leaves.filter(l => l.status === 'cho').length + D().swaps.filter(w => w.status === 'cho').length : 0);
   $('#chamTb').hidden = !unread() || v === 'thongbao';
   let h = '';
   if (store.error) h += `<p class="bao do">${esc(store.error)}</p>`;
   if (!store.ready) h += `<p class="trong">Đang tải dữ liệu…</p>`;
   if (store.mode === 'firebase' && !store.meId && !store.isMgr) h += `<p class="bao do">Gmail ${esc(store.auth.email)} chưa gắn với nhân viên nào. Nhờ Admin kiểm tra lại.</p>`;
-  h += ({ toi: vToi, lich: vLich, tin: vTin, nghi: vNghi, doica: vDoiCa, nhansu: vNhanSu, thongbao: vThongBao })[v]();
+  h += ({ toi: vToi, lich: vLich, viec: vViec, tin: vTin, nghi: vNghi, doica: vDoiCa, nhansu: vNhanSu, thongbao: vThongBao })[v]();
   const oldB = document.querySelector('.bang'), keep = oldB && UI.bangYm === UI.month ? oldB.scrollLeft : null;
   $('#main').className = v === 'lich' && UI.lichMode === 'thang' ? 'rong' : '';
   $('#main').innerHTML = h;
@@ -556,6 +559,7 @@ function openSheet(title, body) {
   const s = $('#sheet'); if (!s.open) s.showModal(); s.scrollTop = 0;
 }
 function closeSheet() { const s = $('#sheet'); if (s.open) s.close(); }
+setupViec({ esc, openSheet, closeSheet, toast, ask, render: () => render() });
 $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });
 
 const staffOpts = (list, sel) => list.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}${teamOf(p.teamId) ? ' · ' + esc(teamOf(p.teamId).name) : ''}</option>`).join('');
@@ -835,6 +839,7 @@ const goMonth = ym => { UI.month = ym; watchMonth(ym); };
 
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,td.c'); if (!t || t.closest('#dlg')) return; const ds = t.dataset;
+  if ((ds.a && ds.a.startsWith('vk')) || ds.vk) { await viecClick(ds.a, t); return; }
   switch (ds.a) {
     case 'reloadNames': loadNames(); return;
     case 'signin': try { await signIn(); } catch (x) { toast('Đăng nhập không thành công: ' + (x.code || x.message)); } return;
@@ -942,6 +947,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, id = f.id;
+  if (id.startsWith('vk') && viecSubmit(f)) return;
   if (id === 'setupForm') { try { await setupFirst($('#setupName').value.trim()); } catch (x) { toast('Thiết lập không thành công: ' + (x.code || x.message)); } return; }
   if (id === 'rjForm') {
     const note = $('#rjWhy').value.trim(); if (note.length < 3) { toast('Hãy ghi lý do từ chối'); return; }

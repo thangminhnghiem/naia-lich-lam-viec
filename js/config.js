@@ -18,6 +18,10 @@ export const firebaseConfig = {
   appId: "1:313907098115:web:d3d7e7dcaef7da74029436"
 };
 
+// Khoá Web Push (VAPID) của dự án naia-van-hanh (Cloud Messaging → Web Push certificates), dùng chung app Retreat.
+// Khoá công khai, để nhận thông báo việc khi app đóng.
+export const vapidKey = "BFwf5goVuB2Zr2cGfi90UlTPiB5f8nl2WQEKLDdAw6j5K3wv09mEn-pU9ujtMpjHwGyic4I6AtEJaOCO_lYiQFo";
+
 // Ví dụ sau khi dán (các giá trị dưới đây chỉ là mẫu):
 // export const firebaseConfig = {
 //   apiKey: "AIza...",

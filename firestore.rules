@@ -94,8 +94,44 @@ service cloud.firestore {
       allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reads']);
     }
 
-    // Việc giữa Owner và thư ký (Admin): nhắc việc + giao việc, dùng trong app Naia Retreat (viec_owner.js). Chỉ Admin + Owner.
-    match /viec/{id} { allow read, write: if isMgr() || isOwner(); }
+    // Việc giữa Hương (Owner) và thư ký (Admin) + việc Hương giao có KPI (21/12, kpi: true).
+    // - Việc cũ (không kpi): chỉ Admin + Hương, như trước (app Naia Retreat, viec_owner.js).
+    // - Việc KPI: người được giao (to = staffId khi đăng nhập PIN, toEmail khi đăng nhập Google) đọc / ghi việc của mình,
+    //   nhưng không tự xác nhận hạn, không tự bấm Đạt, không sửa hạn đã xác nhận. Chỉ Hương xác nhận / duyệt.
+    //   Admin đọc được mọi việc (giao diện app Lịch chỉ hiện việc của chính mình).
+    function kpiDoc(d) { return d.get('kpi', false) == true; }
+    function laNguoiNhan(d) { return (isPin() && d.get('to', '') == sid()) || (signedIn() && d.get('toEmail', '') != '' && d.get('toEmail', '') == em()); }
+    // Người nhận chỉ đổi được các trường của mình; tt chỉ trong choxn / nhan / choduyet; giữ nguyên người nhận, kết quả duyệt.
+    function suaHopLe(cu, moi) {
+      return moi.loai == 'giao' && kpiDoc(moi) && moi.get('to', '') == cu.get('to', '') && moi.get('toEmail', '') == cu.get('toEmail', '')
+        && moi.tt in ['choxn', 'nhan', 'choduyet'] && moi.get('tao', '') == cu.get('tao', '')
+        && moi.get('dungHan', false) == cu.get('dungHan', false) && moi.get('xongLuc', '') == cu.get('xongLuc', '')
+        && moi.get('traLai', 0) == cu.get('traLai', 0) && moi.get('soDoi', 0) == cu.get('soDoi', 0) && moi.get('hanGoc', '') == cu.get('hanGoc', '')
+        && (cu.tt == 'choxn' ? moi.tt in ['choxn', 'choduyet'] : (moi.han == cu.han && (cu.tt != 'choduyet' || moi.tt == 'choduyet')))
+        && cu.tt != 'xong';
+    }
+    match /viec/{id} {
+      allow read: if isMgr() || isOwner() || laNguoiNhan(resource.data);
+      allow create: if isOwner()
+        || (isMgr() && !kpiDoc(request.resource.data))
+        || (laNguoiNhan(request.resource.data) && kpiDoc(request.resource.data) && request.resource.data.loai == 'giao'
+            && request.resource.data.tt == 'choxn' && request.resource.data.tao == 'nv' && isMember());
+      allow update: if isOwner()
+        || (isMgr() && !kpiDoc(resource.data) && !kpiDoc(request.resource.data))
+        || (kpiDoc(resource.data) && laNguoiNhan(resource.data) && suaHopLe(resource.data, request.resource.data));
+      allow delete: if isOwner() || (isMgr() && !kpiDoc(resource.data))
+        || (kpiDoc(resource.data) && laNguoiNhan(resource.data) && resource.data.tt == 'choxn');
+    }
+
+    // Máy nhận thông báo việc khi app đóng (mã FCM). Mỗi người ghi / xoá máy của mình; chỉ Apps Script đọc.
+    match /may/{id} {
+      allow create, update: if request.resource.data.token is string && request.resource.data.token.size() < 4096
+        && ((isPin() && request.resource.data.staffId == sid() && request.resource.data.email == '')
+          || (signedIn() && isMember() && request.resource.data.email == em()
+            && get(/databases/$(database)/documents/staff/$(request.resource.data.staffId)).data.get('email', '').lower() == em())));
+      allow delete: if (isPin() && resource.data.staffId == sid()) || (signedIn() && resource.data.email == em());
+      allow read: if false;
+    }
 
     // Mã PIN của nhân viên (chỉ lưu mã băm). Chỉ Admin xem và đặt lại; Apps Script đọc bằng khoá service account.
     match /pins/{id} { allow read, write: if isMgr(); }
