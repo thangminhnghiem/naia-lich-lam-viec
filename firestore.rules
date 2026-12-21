@@ -107,7 +107,8 @@ service cloud.firestore {
         && moi.tt in ['choxn', 'nhan', 'choduyet'] && moi.get('tao', '') == cu.get('tao', '')
         && moi.get('dungHan', false) == cu.get('dungHan', false) && moi.get('xongLuc', '') == cu.get('xongLuc', '')
         && moi.get('traLai', 0) == cu.get('traLai', 0) && moi.get('soDoi', 0) == cu.get('soDoi', 0) && moi.get('hanGoc', '') == cu.get('hanGoc', '')
-        && (cu.tt == 'choxn' ? moi.tt in ['choxn', 'choduyet'] : (moi.han == cu.han && (cu.tt != 'choduyet' || moi.tt == 'choduyet')))
+        && ((cu.tt == 'choxn' && moi.tt in ['choxn', 'choduyet'])
+            || (cu.tt != 'choxn' && moi.han == cu.han && (cu.tt != 'choduyet' || moi.tt == 'choduyet')))
         && cu.tt != 'xong';
     }
     match /viec/{id} {
@@ -128,7 +129,7 @@ service cloud.firestore {
       allow create, update: if request.resource.data.token is string && request.resource.data.token.size() < 4096
         && ((isPin() && request.resource.data.staffId == sid() && request.resource.data.email == '')
           || (signedIn() && isMember() && request.resource.data.email == em()
-            && get(/databases/$(database)/documents/staff/$(request.resource.data.staffId)).data.get('email', '').lower() == em())));
+            && get(/databases/$(database)/documents/staff/$(request.resource.data.staffId)).data.get('email', '').lower() == em()));
       allow delete: if (isPin() && resource.data.staffId == sid()) || (signedIn() && resource.data.email == em());
       allow read: if false;
     }
