@@ -10,6 +10,10 @@
 //     "Nhân sự", "Lịch YYYY-MM" (tháng trước, tháng này, tháng sau), "Nghỉ phép", "Đổi ca".
 //     Chỉ 1 chiều: sửa trong app, KHÔNG sửa các tab này (lần chép sau sẽ ghi đè).
 //
+//  3. (21/12) Thông báo việc Hương giao (Firestore 'viec', kpi: true) tới điện thoại người được giao, kể cả khi app
+//     đóng: mỗi 5 phút đọc 'viec' + 'may' (mã máy do app ghi) rồi gửi qua Firebase Cloud Messaging. Hương quá 24 giờ
+//     chưa xác nhận việc tự ghi → tự xác nhận. Bật bằng menu "Naia Lịch" → "Bật thông báo việc".
+//
 //  Cần: Script Properties FCM_SA = nội dung khoá service account (.json) của dự án Firebase
 //  naia-van-hanh (cùng khoá đã dán ở Apps Script của app Retreat). Người dùng tự dán, không gửi cho ai.
 // =====================================================================================
@@ -37,6 +41,10 @@ function onOpen() {
     .addItem('Chép dữ liệu từ app ngay', 'dongBo')
     .addItem('Bật tự chép mỗi giờ', 'batTuDong')
     .addItem('Tắt tự chép', 'tatTuDong')
+    .addSeparator()
+    .addItem('Bật thông báo việc (mỗi 5 phút)', 'batThongBaoViec')
+    .addItem('Tắt thông báo việc', 'tatThongBaoViec')
+    .addItem('Gửi thử thông báo tới mọi máy', 'thuThongBaoViec')
     .addToUi();
 }
 function batTuDong() {
@@ -325,3 +333,159 @@ function ghiDoiCa_(ss, swaps, staffAll, tenNv, luc) {
 // ------------------------------ Chạy thử ------------------------------
 // Bấm ▶ Run với hàm này: xem có đọc được danh sách nhân viên của app không (Nhật ký thực thi).
 function thuKetNoi() { Logger.log(JSON.stringify(danhSachTen_()).slice(0, 1000)); }
+
+// ------------------------------ Việc Hương giao: thông báo + tự xác nhận (21/12) ------------------------------
+const PHUT_TB_VIEC = 5;
+const GIO_TU_XN = 24;            // Hương chưa xác nhận sau 24 giờ → coi như đồng ý
+const URL_APP_VIEC = 'https://thangminhnghiem.github.io/naia-lich-lam-viec/#viec';
+
+function batThongBaoViec() {
+  tatThongBaoViec();
+  ScriptApp.newTrigger('guiTinViec').timeBased().everyMinutes(PHUT_TB_VIEC).create();
+  PropertiesService.getScriptProperties().deleteProperty('TB_VIEC_LICH');   // lần chạy đầu chỉ ghi nhớ, không gửi tin cũ
+  guiTinViec();
+  thongBao_('Đã bật: mỗi ' + PHUT_TB_VIEC + ' phút gửi thông báo việc Hương giao.');
+}
+function tatThongBaoViec() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'guiTinViec') ScriptApp.deleteTrigger(t); });
+}
+function thuThongBaoViec() {
+  const sa = sa_(); if (!sa) { thongBao_('Chưa có FCM_SA trong Script Properties.'); return; }
+  const may = docFs_(sa, 'may') || [];
+  let ok = 0;
+  may.forEach(function (m) { if (guiFcm_(sa, m.token, 'Lịch & Thông báo', 'Thông báo thử: máy này nhận được tin việc.', URL_APP_VIEC) === 'ok') ok++; });
+  thongBao_('Đã gửi thử tới ' + ok + '/' + may.length + ' máy.');
+}
+
+// Quyền Google (JWT RS256 ký bằng khoá service account) theo phạm vi, nhớ 50 phút.
+function tokenPhamVi_(sa, scope, khoa) {
+  const cache = CacheService.getScriptCache(), daCo = cache.get(khoa);
+  if (daCo) return daCo;
+  const bay = Math.floor(Date.now() / 1000);
+  const dau = b64_(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' + b64_(JSON.stringify({
+    iss: sa.client_email, scope: scope, aud: 'https://oauth2.googleapis.com/token', iat: bay, exp: bay + 3600,
+  }));
+  const ky = b64_(Utilities.computeRsaSha256Signature(dau, sa.private_key));
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', muteHttpExceptions: true,
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: dau + '.' + ky } });
+  const j = JSON.parse(r.getContentText() || '{}');
+  if (!j.access_token) throw new Error('Không lấy được quyền Google. ' + r.getContentText().slice(0, 200));
+  cache.put(khoa, j.access_token, 3000);
+  return j.access_token;
+}
+// Gửi 1 thông báo. Trả 'ok' | 'hong' (máy đã gỡ app / tắt thông báo) | 'loi'.
+function guiFcm_(sa, token, tieuDe, noiDung, url) {
+  const r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + tokenPhamVi_(sa, 'https://www.googleapis.com/auth/firebase.messaging', 'fcm_oauth') },
+    payload: JSON.stringify({ message: { token: token,
+      data: { title: tieuDe, body: String(noiDung).slice(0, 900), url: url || URL_APP_VIEC, tag: 'naia-viec' },
+      webpush: { headers: { Urgency: 'high', TTL: '43200' } } } }),
+  });
+  const c = r.getResponseCode();
+  if (c === 200) return 'ok';
+  const s = r.getContentText();
+  if (c === 404 || /UNREGISTERED|NOT_FOUND/.test(s)) return 'hong';
+  console.log('Firebase báo lỗi ' + c + ': ' + s.slice(0, 300));
+  return 'loi';
+}
+// Giá trị JS → giá trị Firestore REST
+function vaoFs_(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(vaoFs_) } };
+  if (typeof v === 'object') { const f = {}; Object.keys(v).forEach(function (k) { f[k] = vaoFs_(v[k]); }); return { mapValue: { fields: f } }; }
+  return { stringValue: String(v) };
+}
+function urlFs_(sa, duongDan) { return 'https://firestore.googleapis.com/v1/projects/' + sa.project_id + '/databases/(default)/documents/' + duongDan; }
+// Ghi một số trường của 1 tài liệu (giữ nguyên các trường khác).
+function suaFs_(sa, duongDan, o) {
+  const k = Object.keys(o), f = {};
+  k.forEach(function (x) { f[x] = vaoFs_(o[x]); });
+  const r = UrlFetchApp.fetch(urlFs_(sa, duongDan) + '?' + k.map(function (x) { return 'updateMask.fieldPaths=' + encodeURIComponent(x); }).join('&'), {
+    method: 'patch', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + tokenFs_(sa) }, payload: JSON.stringify({ fields: f }),
+  });
+  if (r.getResponseCode() !== 200) throw new Error('Firestore báo lỗi ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+}
+function xoaFs_(sa, duongDan) {
+  UrlFetchApp.fetch(urlFs_(sa, duongDan), { method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tokenFs_(sa) } });
+}
+// 'YYYY-MM-DDTHH:MM' (giờ VN) → '22/12 17:00'
+function nhanHanViec_(h) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(String(h || ''));
+  return m ? Number(m[3]) + '/' + Number(m[2]) + ' ' + m[4] : '';
+}
+function ganViec_(s) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 90 ? s.slice(0, 87) + '…' : s; }
+// 'YYYY-MM-DDTHH:MM' giờ VN cách bây giờ k giờ
+function mocGio_(k) { return Utilities.formatDate(new Date(Date.now() + k * 3600e3), TZ, "yyyy-MM-dd'T'HH:mm"); }
+
+// Trigger mỗi 5 phút. Nhớ trạng thái từng việc trong Script Properties TB_VIEC_LICH:
+// {id: [tt, mốc xin dời, hạn đã nhắc trước 1 ngày, hạn đã báo quá hạn, số lời trao đổi]}
+function guiTinViec() {
+  const sa = sa_(); if (!sa) return;
+  const khoa = LockService.getScriptLock();
+  if (!khoa.tryLock(5000)) return;
+  try {
+    const p = PropertiesService.getScriptProperties();
+    let cu = null;
+    try { cu = JSON.parse(p.getProperty('TB_VIEC_LICH') || 'null'); } catch (e) { cu = null; }
+    const ds = (docFs_(sa, 'viec') || []).filter(function (x) { return x.kpi === true && x.loai === 'giao' && x.to; });
+    const bay = mocGio_(0), mai = mocGio_(24), homQua = new Date(Date.now() - 864e5).toISOString(), tuan = new Date(Date.now() - 7 * 864e5).toISOString();
+    const tin = {}, moi = {};
+    const them = function (nv, chu) { (tin[nv] = tin[nv] || []).push(chu); };
+    ds.forEach(function (x) {
+      const ten = ganViec_(x.text), bl = Array.isArray(x.bl) ? x.bl : [];
+      // Tự xác nhận khi Hương quá 24 giờ chưa bấm
+      if (x.tt === 'choxn' && x.createdAt && Date.now() - new Date(x.createdAt).getTime() > GIO_TU_XN * 3600e3) {
+        const luc = new Date().toISOString();
+        const ls = (Array.isArray(x.lichSu) ? x.lichSu : []).concat([{ at: luc, text: 'Hương chưa xác nhận sau ' + GIO_TU_XN + ' giờ, app tự xác nhận hạn ' + nhanHanViec_(x.han) }]).slice(-40);
+        try {
+          suaFs_(sa, 'viec/' + x.id, { tt: 'nhan', tuXn: true, xnLuc: luc, hanGoc: x.han || '', lichSu: ls });
+          x.tt = 'nhan'; x.tuXn = true;
+          them(x.to, '✓ Tự xác nhận (Hương chưa bấm sau 24 giờ): ' + ten + ' · hạn ' + nhanHanViec_(x.han));
+        } catch (e) { console.log('Tự xác nhận lỗi: ' + e.message); }
+      }
+      const truoc = cu && cu[x.id];
+      const ghiNho = !cu || (!truoc && String(x.createdAt || '') < homQua);
+      const s = truoc || ['', '', '', '', 0];
+      const xd = x.xinDoi && x.xinDoi.at ? x.xinDoi.at : '';
+      const dangLam = x.tt === 'nhan' || x.tt === 'choxn';
+      const n = [x.tt, xd, s[2], s[3], bl.length];
+      if (ghiNho) {
+        if (dangLam && x.han && x.han <= mai) n[2] = x.han;
+        if (dangLam && x.han && x.han < bay) n[3] = x.han;
+      } else {
+        if (!truoc && x.tao === 'owner') them(x.to, '📌 Hương giao việc: ' + ten + (x.han ? ' · hạn ' + nhanHanViec_(x.han) : ''));
+        if (truoc && s[0] === 'choxn' && x.tt === 'nhan' && !x.tuXn) them(x.to, '✓ Hương đã xác nhận: ' + ten + ' · hạn ' + nhanHanViec_(x.han));
+        if (truoc && s[0] === 'choduyet' && x.tt === 'xong') them(x.to, '🎉 Hương bấm Đạt: ' + ten + (x.dungHan ? ' (đúng hạn)' : ''));
+        if (truoc && s[0] === 'choduyet' && x.tt === 'nhan') {
+          const ly = bl.filter(function (c) { return c && c.ai === 'owner'; }).pop();
+          them(x.to, '↩ Hương trả lại: ' + ten + (ly ? ' · ' + ganViec_(ly.text) : ''));
+        }
+        if (s[1] && !xd) them(x.to, (x.han !== (truoc && truoc[5]) && x.soDoi ? '📅 Hương đồng ý dời hạn: ' : '📅 Hương trả lời xin dời hạn: ') + ten + ' · hạn ' + nhanHanViec_(x.han));
+        if (dangLam && x.han && x.han > bay && x.han <= mai && s[2] !== x.han) { them(x.to, '⏰ Còn dưới 1 ngày: ' + ten + ' · hạn ' + nhanHanViec_(x.han)); n[2] = x.han; }
+        if (dangLam && x.han && x.han < bay && s[3] !== x.han) { them(x.to, '❗ Quá hạn: ' + ten + ' · hạn ' + nhanHanViec_(x.han)); n[3] = x.han; }
+        bl.slice(s[4] || 0).forEach(function (c) { if (c && c.ai === 'owner') them(x.to, '💬 Hương: ' + ganViec_(c.text) + ' (việc: ' + ten.slice(0, 50) + ')'); });
+      }
+      n[5] = x.han || '';
+      if (x.tt === 'xong' && String(x.xongLuc || '') < tuan) return;   // xong hơn 7 ngày: thôi nhớ
+      moi[x.id] = n;
+    });
+    p.setProperty('TB_VIEC_LICH', JSON.stringify(moi));
+    const nvs = Object.keys(tin);
+    if (!nvs.length) return;
+    const may = docFs_(sa, 'may') || [];
+    nvs.forEach(function (nv) {
+      const ds2 = tin[nv];
+      const tieuDe = ds2.length > 1 ? 'Việc · ' + ds2.length + ' tin mới' : 'Việc Hương giao';
+      const noiDung = ds2.slice(0, 4).join('\n') + (ds2.length > 4 ? '\n… xem thêm trong app' : '');
+      may.filter(function (m) { return m.staffId === nv && m.token; }).forEach(function (m) {
+        if (guiFcm_(sa, m.token, tieuDe, noiDung, URL_APP_VIEC) === 'hong') xoaFs_(sa, 'may/' + m.id);
+      });
+    });
+  } finally {
+    khoa.releaseLock();
+  }
+}

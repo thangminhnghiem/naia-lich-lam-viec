@@ -5,6 +5,7 @@ import { firebaseConfig, pinApi } from './config.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/'; // cùng bản với app Naia Retreat
 const DEMO_KEY = 'naia-lich-demo-v1';
+const VIEC_KEY = 'naia-viec-demo-v1'; // việc Hương giao: dùng chung với app Naia Retreat (cùng origin github.io)
 
 export const DEFAULT_TEAMS = [
   { id: 'sale', name: 'Sale online', order: 1, minStaff: 1, color: '#2e7bbf' },
@@ -35,7 +36,7 @@ export const store = {
   isMgr: false,
   meId: null,
   ready: false,
-  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], logs: [], notifs: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {}, pins: {} },
+  data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], logs: [], notifs: [], viec: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {}, pins: {} },
   names: null, // danh sách tên để chọn khi đăng nhập (chế độ Firebase)
   demoAs: null
 };
@@ -111,7 +112,7 @@ export async function init(cb) {
 }
 
 function subscribeAll() {
-  const { db, collection, doc, onSnapshot, query, orderBy, limit } = fb;
+  const { db, collection, doc, onSnapshot, query, orderBy, limit, where } = fb;
   const err = e => { console.warn(e); store.error = 'Mất kết nối dữ liệu (' + (e.code || '') + ')'; changed(); };
   const col = name => onSnapshot(collection(db, name), s => { store.data[name] = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady(name); changed(); }, err);
   unsubs.push(col('teams'), col('staff'), col('leaves'), col('swaps'), col('comments'), col('notes'), col('posts'));
@@ -125,6 +126,9 @@ function subscribeAll() {
   if (store.isMgr) unsubs.push(onSnapshot(collection(db, 'pins'), s => { store.data.pins = {}; s.docs.forEach(d => { store.data.pins[d.id] = 1; }); changed(); }, e => console.warn(e)));
   // Lịch sử sửa lịch: chỉ Admin đọc được (quy tắc Firestore chặn nhân viên), lấy 200 bản gần nhất.
   if (store.isMgr) unsubs.push(onSnapshot(query(collection(db, 'logs'), orderBy('at', 'desc'), limit(200)), s => { store.data.logs = s.docs.map(d => ({ id: d.id, ...d.data() })); changed(); }, e => console.warn(e)));
+  // Việc Hương giao (KPI): mỗi người chỉ tải việc của chính mình (quy tắc Firestore cũng chỉ cho đọc như vậy).
+  const vq = store.auth.staffId ? where('to', '==', store.auth.staffId) : where('toEmail', '==', lower(store.auth.email));
+  unsubs.push(onSnapshot(query(collection(db, 'viec'), vq), s => { store.data.viec = s.docs.map(d => ({ id: d.id, ...d.data() })); changed(); }, e => console.warn(e)));
   if (monthWatched) { const m = monthWatched; monthWatched = null; watchMonth(m); }
 }
 const loaded = new Set();
@@ -273,12 +277,24 @@ export function notify(to, text, view) {
   return q(() => fb.setDoc(fb.doc(fb.db, 'notifs', id), body));
 }
 
+/* ------------------------- máy nhận thông báo đẩy ------------------------- */
+// Ghi mã FCM của máy này vào Firestore 'may/{id}' (Apps Script đọc để gửi tin khi app đóng). id = băm của mã.
+export function saveDevice(id, body) {
+  if (store.mode === 'demo') return Promise.resolve();
+  return fb.setDoc(fb.doc(fb.db, 'may', id), body);
+}
+export function removeDevice(id) {
+  if (store.mode === 'demo') return Promise.resolve();
+  return fb.deleteDoc(fb.doc(fb.db, 'may', id)).catch(e => console.warn(e));
+}
+
 /* ------------------------- chế độ dùng thử ------------------------- */
 function loadDemo() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) {}
   const d = store.data;
   if (o) { Object.assign(d, { teams: o.teams || [], staff: o.staff || [], leaves: o.leaves || [], swaps: o.swaps || [], comments: o.comments || [], notes: o.notes || [], posts: o.posts || [], logs: o.logs || [], notifs: o.notifs || [], sched: o.sched || {}, cfg: { ...DEFAULT_CFG, ...(o.cfg || {}) } }); store.demoAs = o.demoAs || null; }
+  try { d.viec = JSON.parse(localStorage.getItem(VIEC_KEY) || '[]'); } catch (e) { d.viec = []; }
   if (!d.teams.length) d.teams = clone(DEFAULT_TEAMS);
   if (!d.staff.length) d.staff = clone(DEMO_STAFF);
   // Bài mẫu của Owner (chỉ ở chế độ dùng thử, thêm 1 lần trên mỗi máy) để thử nút "Đã đọc"
@@ -291,12 +307,12 @@ function loadDemo() {
 }
 // Dùng thử: app Naia Retreat (tab Nhân sự của Owner) ghi vào cùng chỗ lưu trên máy này → cập nhật ngay
 if (typeof window !== 'undefined') window.addEventListener('storage', e => {
-  if (e.key !== DEMO_KEY || store.mode !== 'demo') return;
+  if ((e.key !== DEMO_KEY && e.key !== VIEC_KEY) || store.mode !== 'demo') return;
   const as = store.demoAs; loadDemo(); store.demoAs = as; changed();
 });
 function saveDemo() {
   const d = store.data;
-  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notes: d.notes, posts: d.posts, logs: (d.logs || []).slice(-200), notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); } catch (e) {}
+  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ teams: d.teams, staff: d.staff, leaves: d.leaves, swaps: d.swaps, comments: d.comments, notes: d.notes, posts: d.posts, logs: (d.logs || []).slice(-200), notifs: d.notifs, sched: d.sched, cfg: d.cfg, demoAs: store.demoAs })); localStorage.setItem(VIEC_KEY, JSON.stringify(d.viec || [])); } catch (e) {}
 }
 export function setDemoAs(v) { store.demoAs = v; store.auth.state = v ? 'ok' : 'pick'; saveDemo(); changed(); }
 export function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch (e) {} location.reload(); }

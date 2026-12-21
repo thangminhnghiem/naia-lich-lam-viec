@@ -539,3 +539,47 @@ body { font-size: 17px; }
 /* Soát giao diện 19/12 (Vercel + Impeccable): cho phóng to bằng 2 ngón tay nên ô nhập phải ≥ 16px,
    không thì iPhone tự phóng to khi bấm vào ô. */
 input, select, textarea { font-size: max(16px, 1em); }
+
+/* ---------- Việc Hương giao + KPI (21/12) ---------- */
+.vk-kpi { display: flex; align-items: center; gap: 14px; }
+.vk-kpi p { margin: 0; }
+.vk-lon { font-size: 17px; font-weight: 650; }
+.vk-vong { width: 64px; height: 64px; border-radius: 50%; flex: none; display: grid; place-items: center; background: conic-gradient(var(--ok) calc(var(--p) * 1%), var(--xam-nhat) 0); }
+.vk-vong i { width: 50px; height: 50px; border-radius: 50%; background: var(--nen); display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 16px; font-family: var(--so); font-variant-numeric: tabular-nums; }
+.vk-so { font-size: 15px; color: var(--mo); font-weight: 600; margin-left: 6px; }
+.vk-ds { padding: 0 14px; }
+.vk-ds .dong:last-child { border-bottom: 0; }
+.dong .giua span.do { color: var(--gap); }
+.nhan.do { background: color-mix(in srgb, var(--gap) 14%, transparent); color: var(--gap); }
+.nhan.cam { background: color-mix(in srgb, var(--vua) 15%, transparent); color: var(--vua); }
+.nhan.xanh { background: var(--chinh-nhat); color: var(--chinh); }
+.nhan.tim { background: color-mix(in srgb, var(--nt) 14%, transparent); color: var(--nt); }
+.nhan.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.nhan.xam { background: var(--xam-nhat); color: var(--mo); }
+.vk-cach { height: 64px; }
+.vk-them.ca-dong { position: fixed; z-index: 25; left: 16px; right: 16px; bottom: calc(84px + var(--duoi)); width: auto; max-width: 528px; margin: 0 auto; }
+.vk-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.vk-2nut { margin-top: 8px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.vk-chip { cursor: pointer; }
+.vk-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.vk-chip:has(input:checked) { background: var(--chu) !important; color: var(--nen); border-color: var(--chu); }
+.vk-chip:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--chinh) 60%, transparent); outline-offset: 2px; }
+.vk-goc { border-radius: 12px; padding: 11px 14px; background: var(--the); font-size: 15px; line-height: 1.45; margin-bottom: 10px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.vk-goc small { display: block; color: var(--mo); font-size: 13px; margin-bottom: 3px; font-weight: 600; white-space: normal; }
+.vk-goc a { color: var(--chinh); }
+.vk-tt { font-size: 15px; margin: 4px 2px 10px; }
+.vk-buoc { display: flex; list-style: none; margin: 2px 0 14px; padding: 0; }
+.vk-buoc li { flex: 1; text-align: center; font-size: 12px; font-weight: 600; color: var(--mo); position: relative; padding-top: 18px; line-height: 1.25; }
+.vk-buoc li::before { content: ""; position: absolute; top: 4px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--vien); z-index: 1; }
+.vk-buoc li::after { content: ""; position: absolute; top: 8px; left: -50%; right: 50%; height: 2px; background: var(--vien); }
+.vk-buoc li:first-child::after { display: none; }
+.vk-buoc li.xong { color: var(--chu); } .vk-buoc li.xong::before, .vk-buoc li.xong::after { background: var(--ok); }
+.vk-buoc li.nay { color: var(--chinh); } .vk-buoc li.nay::before { background: var(--chinh); box-shadow: 0 0 0 4px var(--chinh-nhat); } .vk-buoc li.nay::after { background: var(--ok); }
+.vk-bl { padding: 9px 0; border-bottom: .5px solid var(--vien); font-size: 15px; overflow-wrap: anywhere; }
+.vk-bl.huong b { color: var(--chinh); }
+.vk-ls { margin-top: 14px; font-size: 14px; }
+.vk-ls summary { cursor: pointer; color: var(--chinh); font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.vk-ls p { margin: 0; padding: 6px 0; border-bottom: .5px solid var(--vien); font-variant-numeric: tabular-nums; }
+.vk-tb { margin: 14px 2px 0; }
+.nut-lien { border: 0; background: none; color: var(--chinh); font-weight: 600; padding: 6px 2px; min-height: 36px; font-size: inherit; }
