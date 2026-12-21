@@ -536,18 +536,26 @@ function vThongBao() {
   const list = myNotifs();
   let h = '';
   if ('Notification' in window && Notification.permission !== 'granted') h += `<div class="bao">Bật thông báo để điện thoại báo khi có đơn nghỉ, đổi ca hoặc lịch mới (lúc app đang mở).<div class="hang-nut"><button class="nut-phu" data-a="perm">Bật thông báo</button></div></div>`;
-  if (!list.length) return h + `<p class="trong">Chưa có thông báo nào.</p>`;
-  h += `<div class="ds">${list.slice(0, 80).map(n => `<a class="dong ${readIds.has(n.id) ? '' : 'chua-doc'}" href="#${esc(n.view || 'toi')}"><div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${esc(ago(n.createdAt))}</span></div><span class="mui">›</span></a>`).join('')}</div>`;
+  // Thông báo đã xem quá 7 ngày thì ẩn khỏi danh sách (vẫn còn trên máy chủ, chỉ không hiện).
+  const moc = new Date(Date.now() - 7 * 864e5).toISOString();
+  const hien = list.filter(n => !readIds.has(n.id) || (n.createdAt || '') >= moc), an = list.length - hien.length;
+  if (!hien.length) return h + `<p class="trong">${list.length ? 'Không có thông báo mới.' : 'Chưa có thông báo nào.'}</p>`;
+  h += `<div class="ds">${hien.slice(0, 80).map(n => `<a class="dong ${readIds.has(n.id) ? '' : 'chua-doc'}" href="#${esc(n.view || 'toi')}"><div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${esc(ago(n.createdAt))}</span></div><span class="mui">›</span></a>`).join('')}</div>`;
+  if (an) h += `<p class="trong">Thông báo đã xem quá 7 ngày được tự ẩn đi.</p>`;
   return h;
 }
 function ago(iso) { const t = new Date(iso); if (isNaN(t)) return ''; const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'vừa xong'; if (m < 60) return m + ' phút trước'; if (m < 1440) return Math.round(m / 60) + ' giờ trước'; return `${pad(t.getDate())}/${pad(t.getMonth() + 1)} lúc ${pad(t.getHours())}:${pad(t.getMinutes())}`; }
 function markAllRead() { let ch = false; for (const n of myNotifs()) if (!readIds.has(n.id)) { readIds.add(n.id); ch = true; } if (ch) saveRead(); }
-let seen = null;
+// Chỉ báo (toast + thông báo hệ thống) cho thông báo tạo SAU lúc mở app. Trước đây danh sách
+// thông báo tải về chậm hơn danh sách nhân sự nên app tưởng mọi thông báo cũ là mới và báo lại
+// hết mỗi lần mở. Thông báo đến lúc app đóng vẫn có chấm xanh + số trên chuông, không bật lại.
+let seen = null, mocMo = '';
 function pushNew() {
   const mine = myNotifs();
-  if (seen === null) { if (store.ready) seen = new Set(mine.map(n => n.id)); return; }
+  if (seen === null) { if (!store.ready) return; seen = new Set(mine.map(n => n.id)); mocMo = new Date(Date.now() - 60000).toISOString(); }
   for (const n of mine) {
     if (seen.has(n.id)) continue; seen.add(n.id);
+    if (!n.createdAt || n.createdAt < mocMo) continue;
     if (n.by && n.by === store.meId) continue;
     toast(n.text); sysNotify(n.text, n.id);
   }
