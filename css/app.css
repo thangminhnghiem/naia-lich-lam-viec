@@ -582,4 +582,11 @@ input, select, textarea { font-size: max(16px, 1em); }
 .vk-ls summary { cursor: pointer; color: var(--chinh); font-weight: 600; min-height: 40px; display: flex; align-items: center; }
 .vk-ls p { margin: 0; padding: 6px 0; border-bottom: .5px solid var(--vien); font-variant-numeric: tabular-nums; }
 .vk-tb { margin: 14px 2px 0; }
+.vk-kpi-cuoi { margin: 24px 0 14px; }
+/* Cộng tác viên: không có thanh dưới nên nút "+ Ghi việc" nằm sát đáy */
+body.ctv .vk-them.ca-dong { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+#stForm .chi-ctv { display: none; margin: 0; }
+#stForm:has([name="sLoai"][value="ctv"]:checked) .chi-nv { display: none; }
+#stForm:has([name="sLoai"][value="ctv"]:checked) .chi-ctv { display: block; }
+#stForm:has([name="sLoai"][value="ctv"]:checked) .hai-cot:has(> .chi-nv) { grid-template-columns: minmax(0, 1fr); }
 .nut-lien { border: 0; background: none; color: var(--chinh); font-weight: 600; padding: 6px 2px; min-height: 36px; font-size: inherit; }

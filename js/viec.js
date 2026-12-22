@@ -56,8 +56,8 @@ export function kpi(ds, ym) {
 }
 
 const myTasks = () => (store.data.viec || []).filter(x => x.kpi && x.loai === 'giao' && x.to === store.meId);
-// Tab Việc hiện với người có việc, team Marketing và Admin.
-export const showViecTab = () => !!store.meId && (myTasks().length > 0 || store.isMgr || (store.data.staff.find(p => p.id === store.meId) || {}).teamId === 'mkt');
+// Tab Việc hiện với người có việc, team Marketing, Admin và cộng tác viên.
+export const showViecTab = () => !!store.meId && (myTasks().length > 0 || store.isMgr || store.isCtv || (store.data.staff.find(p => p.id === store.meId) || {}).teamId === 'mkt');
 // Số đỏ trên tab: quá hạn + sắp hạn + bị trả lại / Hương mới trả lời chưa xem.
 const KHOA_XEM = 'naia-viec-xem';
 export function soViec() {
@@ -98,8 +98,9 @@ export function vViec() {
   daXemViec();
   const ds = myTasks(), ym = bayGio().slice(0, 7), k = kpi(ds, ym), th = Number(ym.slice(5));
   const p = k.tiLe == null ? 0 : k.tiLe;
-  let h = `<div class="the vk-kpi"><div class="vk-vong" style="--p:${p}" role="img" aria-label="Đúng hạn ${k.tiLe == null ? 'chưa có' : p + '%'}"><i>${k.tiLe == null ? '–' : p + '%'}</i></div>
+  const oKpi = `<div class="the vk-kpi"><div class="vk-vong" style="--p:${p}" role="img" aria-label="Đúng hạn ${k.tiLe == null ? 'chưa có' : p + '%'}"><i>${k.tiLe == null ? '–' : p + '%'}</i></div>
 <div><p class="vk-lon">Đúng hạn tháng ${th}</p><p class="mo nho">${k.tinh ? `${k.dung} / ${k.tinh} việc xong đúng hạn${k.tre ? ` · trễ ${k.tre}` : ''}` : 'Chưa có việc đến hạn trong tháng'}${k.traLai ? ` · trả lại ${k.traLai} lần` : ''}</p></div></div>`;
+  let h = store.isCtv ? '' : oKpi; // cộng tác viên: việc trước, KPI ở cuối
   const dangMo = ds.filter(mo), daXong = ds.filter(xong).sort((a, b) => String(b.xongLuc).localeCompare(String(a.xongLuc)));
   h += `<div class="phan-doan" role="tablist"><button role="tab" class="${UIV.tab === 'mo' ? 'chon' : ''}" data-a="vkTab" data-t="mo">Đang mở · ${dangMo.length}</button><button role="tab" class="${UIV.tab === 'xong' ? 'chon' : ''}" data-a="vkTab" data-t="xong">Đã xong · ${daXong.length}</button></div>`;
   if (UIV.tab === 'mo') {
@@ -111,6 +112,7 @@ export function vViec() {
   } else {
     h += daXong.length ? `<div class="the ds vk-ds" style="margin-top:6px">${daXong.slice(0, 60).map(dong).join('')}</div>` : `<p class="trong">Chưa có việc nào được Hương bấm Đạt.</p>`;
   }
+  if (store.isCtv) h += `<div class="vk-kpi-cuoi">${oKpi}</div>`;
   h += oThongBao();
   h += `<div class="vk-cach"></div><button class="nut-chinh ca-dong vk-them" data-a="vkMoi">+ Ghi việc Hương giao</button>`;
   return h;

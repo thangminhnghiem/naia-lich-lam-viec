@@ -307,8 +307,8 @@ const DP = HTMLDialogElement.prototype, realOpen = d => Object.getOwnPropertyDes
         bar.innerHTML = '<s style="left:33.33%"></s><s style="left:66.67%"></s>' + segs.map(([a, b]) => `<i style="left:${pct(a)}%;width:${Math.max(2, pct(b) - pct(a))}%"></i>`).join('');
         r.append(bar);
       });
-      // thước giờ phía trên mỗi team
-      if (!h.querySelector('.ap-thuoc')) { const t = document.createElement('div'); t.className = 'ap-thuoc'; t.innerHTML = '<span>6h</span><span>12h</span><span>18h</span><span>24h</span>'; ds.prepend(t); }
+      // thước giờ phía trên mỗi team (chỉ màn Lịch theo ngày, không hiện ở Chọn tài khoản / Nhân sự)
+      if (ds.querySelector('.ca') && !h.querySelector('.ap-thuoc')) { const t = document.createElement('div'); t.className = 'ap-thuoc'; t.innerHTML = '<span>6h</span><span>12h</span><span>18h</span><span>24h</span>'; ds.prepend(t); }
     });
   }
   new MutationObserver(enhance).observe(main, { childList: true });
