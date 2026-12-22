@@ -126,7 +126,7 @@ function danhSachTen_() {
     const c = CacheService.getScriptCache(), nho = c.get('ds_ten');
     if (nho) return JSON.parse(nho);
     const staff = (docFs_(sa, 'staff') || []).filter(function (p) { return p.active !== false; })
-      .map(function (p) { return { id: p.id, name: p.name || '', teamId: p.teamId || '', position: p.position || '', order: p.order || 0, isManager: !!p.isManager }; });
+      .map(function (p) { return { id: p.id, name: p.name || '', teamId: p.teamId || '', position: p.position || '', order: p.order || 0, isManager: !!p.isManager, ctv: !!p.ctv }; });
     const teams = (docFs_(sa, 'teams') || []).map(function (t) { return { id: t.id, name: t.name || '', color: t.color || '', order: t.order || 0 }; });
     const kq = { ok: true, staff: staff, teams: teams };
     c.put('ds_ten', JSON.stringify(kq), 60);
@@ -229,7 +229,7 @@ function ghiNhanSu_(ss, teams, staffAll, tenTeam, luc) {
   const hang = staffAll.slice().sort(function (a, b) {
     return (a.active === false) - (b.active === false) || (thuTu[a.teamId] || 99) - (thuTu[b.teamId] || 99) || (a.order || 0) - (b.order || 0);
   }).map(function (p) {
-    return [tenTeam[p.teamId] || p.teamId || '', p.name || '', p.position || '', p.isManager ? 'Admin' : '',
+    return [p.ctv ? 'Cộng tác viên' : tenTeam[p.teamId] || p.teamId || '', p.name || '', p.position || '', p.isManager ? 'Admin' : '',
       p.annual === null || p.annual === undefined ? '' : p.annual, p.phone ? "'" + p.phone : '', p.email || '', p.active === false ? 'Đã nghỉ' : 'Có'];
   });
   if (hang.length) t.getRange(4, 1, hang.length, tieuDe.length).setValues(hang);

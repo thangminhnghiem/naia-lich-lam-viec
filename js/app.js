@@ -72,7 +72,9 @@ function ask(msg, withInput) {
 /* ======================= dữ liệu suy ra ======================= */
 const teams = () => [...D().teams].sort((a, b) => (a.order || 0) - (b.order || 0));
 const teamOf = id => D().teams.find(t => t.id === id);
-const activeStaff = () => D().staff.filter(x => x.active !== false).sort((a, b) => {
+// Cộng tác viên (staff.ctv) chỉ nhận việc: không nằm trong lịch, đơn từ, bảng tin nên không có trong activeStaff().
+const ctvStaff = () => D().staff.filter(x => x.ctv && x.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+const activeStaff = () => D().staff.filter(x => x.active !== false && !x.ctv).sort((a, b) => {
   const ta = teamOf(a.teamId), tb = teamOf(b.teamId);
   return ((ta && ta.order) || 99) - ((tb && tb.order) || 99) || (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name, 'vi');
 });
@@ -91,7 +93,7 @@ function workers(teamId, ds, lm, extra) {
   return any ? n : null;
 }
 const shortTeams = (ds, lm) => teams().filter(t => { const w = workers(t.id, ds, lm); return w !== null && w < (Number(t.minStaff) || 0); });
-const myNotifs = () => D().notifs.filter(n => (n.to === 'all' || (n.to === 'mgr' && store.isMgr) || (store.meId && n.to === store.meId)) && !(n.by && n.by === store.meId));
+const myNotifs = () => store.isCtv ? [] : D().notifs.filter(n => (n.to === 'all' || (n.to === 'mgr' && store.isMgr) || (store.meId && n.to === store.meId)) && !(n.by && n.by === store.meId));
 const unread = () => myNotifs().filter(n => !readIds.has(n.id)).length;
 const visibleLeaves = () => D().leaves.filter(l => store.isMgr || l.staffId === store.meId);
 const visibleSwaps = () => D().swaps.filter(w => store.isMgr || w.a === store.meId || w.b === store.meId);
@@ -136,13 +138,15 @@ const postsSorted = () => [...D().posts].filter(forMe).sort((a, b) => (b.pinned 
 /* ======================= khung trang ======================= */
 const VIEWS = ['toi', 'lich', 'viec', 'tin', 'nghi', 'doica', 'nhansu', 'thongbao'];
 const TITLES = { toi: 'Của tôi', lich: 'Lịch làm việc', viec: 'Việc của tôi', tin: 'Bảng tin', nghi: 'Nghỉ phép', doica: 'Đổi ca', nhansu: 'Nhân sự', thongbao: 'Thông báo' };
-const view = () => { const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : 'toi'; return (v === 'nhansu' && !store.isMgr) || (v === 'viec' && !showViecTab()) ? 'toi' : v; };
+const view = () => { if (store.isCtv) return 'viec'; const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : 'toi'; return (v === 'nhansu' && !store.isMgr) || (v === 'viec' && !showViecTab()) ? 'toi' : v; };
 
 function render() {
   const st = store.auth.state;
   $('#ngayTren').textContent = dayLong(todayS);
   if (st !== 'ok') { $('#nav').hidden = true; $('#nutDau').hidden = true; $('#tieuDe').textContent = 'Lịch làm việc và Thông báo'; $('#tieuDe').classList.add('dai'); $('#main').className = ''; $('#main').innerHTML = gate(st); return; }
-  $('#nav').hidden = false; $('#nutDau').hidden = false;
+  // Cộng tác viên chỉ có 1 màn: không cần thanh dưới và chuông
+  $('#nav').hidden = store.isCtv; $('#nutDau').hidden = false; $('#nutChuong').hidden = store.isCtv;
+  document.body.classList.toggle('ctv', store.isCtv);
   const v = view();
   $('#tieuDe').textContent = TITLES[v]; $('#tieuDe').classList.remove('dai');
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (v === 'doica' ? 'nghi' : !store.isMgr && (v === 'nghi') ? 'toi' : v)));
@@ -195,11 +199,11 @@ const ngayO = ds => { const w = wdS(ds); return `<span class="ngay-o ${HOL[ds] ?
 
 /* ======================= Chọn tài khoản ======================= */
 function pickScreen(ds, ts) {
-  const list = ds || activeStaff(), tms = ts ? [...ts].sort((a, b) => (a.order || 0) - (b.order || 0)) : teams(), tOf = id => tms.find(t => t.id === id);
+  const list = ds || [...activeStaff(), ...ctvStaff()], tms = ts ? [...ts].sort((a, b) => (a.order || 0) - (b.order || 0)) : teams(), tOf = id => tms.find(t => t.id === id);
   let h = `<div class="chon-tk"><img class="logo-tk" src="icons/icon-192.png" alt=""><h2>Chọn tài khoản của bạn</h2><p class="ghi">Bấm vào tên mình rồi nhập mã PIN (mặc định 0000). Máy này sẽ nhớ cho lần sau.</p>
 <input id="timTen" class="o tim" type="search" placeholder="Tìm tên…" autocomplete="off" aria-label="Tìm tên">`;
-  for (const t of [...tms, { id: '__none', name: 'Khác' }]) {
-    const ppl = list.filter(p => t.id === '__none' ? !tOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.order || 0) - (b.order || 0)); if (!ppl.length) continue;
+  for (const t of [...tms, { id: '__ctv', name: 'Cộng tác viên' }, { id: '__none', name: 'Khác' }]) {
+    const ppl = list.filter(p => p.ctv ? t.id === '__ctv' : t.id === '__none' ? !tOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.order || 0) - (b.order || 0)); if (!ppl.length) continue;
     h += `<div class="nhom-tk"><div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ppl.map(p => `<button class="dong" data-acc="${esc(p.id)}" data-ten="${esc(fold(p.name))}">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}</div><span class="mui">›</span></button>`).join('')}</div></div>`;
   }
   return h + `<p class="trong" id="khongThay" hidden>Không thấy tên. Nhờ Admin thêm bạn vào Nhân sự.</p></div>`;
@@ -519,13 +523,13 @@ function vNhanSu() {
   const yr = String(new Date().getFullYear());
   let h = `<div class="hang-nut" style="margin:4px 0 12px"><button class="nut-chinh" data-a="addstaff">+ Thêm nhân viên</button><button class="nut-phu" data-a="cfg">Cài đặt</button><button class="nut-phu" data-a="logs">Lịch sử sửa lịch</button></div>`;
   h += teamChips();
-  for (const t of [...teams(), { id: '__none', name: 'Chưa chọn team', color: '#888' }]) {
+  for (const t of [...teams(), { id: '__ctv', name: 'Cộng tác viên', color: '#888' }, { id: '__none', name: 'Chưa chọn team', color: '#888' }]) {
     if (UI.team && t.id !== UI.team) continue;
-    const ppl = D().staff.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.active === false) - (b.active === false) || (a.order || 0) - (b.order || 0));
-    if (!ppl.length && t.id === '__none') continue;
-    h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b>${t.id !== '__none' ? `<span class="dem">cần ${esc(t.minStaff ?? 0)}/ngày</span><button class="nut-phu nho" data-tedit="${esc(t.id)}">Sửa</button>` : ''}</div>`;
+    const ppl = D().staff.filter(p => p.ctv ? t.id === '__ctv' : t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.active === false) - (b.active === false) || (a.order || 0) - (b.order || 0));
+    if (!ppl.length && t.id.startsWith('__')) continue;
+    h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b>${t.id === '__ctv' ? '<span class="dem">chỉ nhận việc</span>' : t.id !== '__none' ? `<span class="dem">cần ${esc(t.minStaff ?? 0)}/ngày</span><button class="nut-phu nho" data-tedit="${esc(t.id)}">Sửa</button>` : ''}</div>`;
     if (!ppl.length) { h += `<p class="trong" style="padding:0 2px 6px">Chưa có ai.</p>`; continue; }
-    h += `<div class="ds">${ppl.map(p => `<button class="dong ${p.active === false ? 'tat' : ''}" data-edit="${esc(p.id)}">${avt(p)}<div class="giua"><b>${esc(p.name)}${p.active === false ? ' (đã nghỉ)' : ''}</b><span>${esc(p.position || '')}${p.email ? ' · ' + esc(p.email) : ''}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}<span class="mo nho">phép ${remain(p.id, yr)}/${quota(p)}</span></div></button>`).join('')}</div>`;
+    h += `<div class="ds">${ppl.map(p => `<button class="dong ${p.active === false ? 'tat' : ''}" data-edit="${esc(p.id)}">${avt(p)}<div class="giua"><b>${esc(p.name)}${p.active === false ? ' (đã nghỉ)' : ''}</b><span>${esc(p.position || '')}${p.email && !p.ctv ? ' · ' + esc(p.email) : ''}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}${p.ctv ? '' : `<span class="mo nho">phép ${remain(p.id, yr)}/${quota(p)}</span>`}</div></button>`).join('')}</div>`;
   }
   h += `<div class="hang-nut"><button class="nut-phu" data-a="addteam">+ Thêm team</button></div>`;
   return h;
@@ -637,14 +641,16 @@ function saveCell(code) {
 function sheetStaff(id) {
   const ed = staffById(id);
   openSheet(ed ? ed.name : 'Thêm nhân viên', `<form id="stForm" class="form" data-id="${esc(id || '')}">
+<div class="truong" role="radiogroup" aria-label="Loại tài khoản">Loại tài khoản<div class="chips">${[['nv', 'Nhân viên có lịch làm'], ['ctv', 'Cộng tác viên']].map(([k, ten]) => `<label class="chip vk-chip"><input type="radio" name="sLoai" value="${k}" ${(ed && ed.ctv ? 'ctv' : 'nv') === k ? 'checked' : ''}>${ten}</label>`).join('')}</div></div>
+<p class="ghi chi-ctv">Cộng tác viên chỉ nhận việc: đăng nhập bằng tên và mã PIN, chỉ thấy việc và KPI của mình. Không có trong lịch làm, nghỉ phép, đổi ca và bảng tin.</p>
 <label class="truong">Họ tên<input id="sName" required maxlength="60" value="${esc(ed ? ed.name : '')}"></label>
-<div class="hai-cot"><label class="truong">Team<select id="sTeam">${teams().map(t => `<option value="${esc(t.id)}" ${(ed ? ed.teamId : UI.team || (teams()[0] || {}).id) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+<div class="hai-cot"><label class="truong chi-nv">Team<select id="sTeam">${teams().map(t => `<option value="${esc(t.id)}" ${(ed ? ed.teamId : UI.team || (teams()[0] || {}).id) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
 <label class="truong">Vị trí<input id="sPos" maxlength="40" value="${esc(ed ? ed.position || '' : '')}" placeholder="Trưởng ca"></label></div>
-<label class="truong">Gmail đăng nhập<input id="sEmail" type="email" inputmode="email" autocapitalize="off" maxlength="100" value="${esc(ed ? ed.email || '' : '')}" placeholder="tenban@gmail.com"></label>
+<label class="truong chi-nv">Gmail đăng nhập<input id="sEmail" type="email" inputmode="email" autocapitalize="off" maxlength="100" value="${esc(ed ? ed.email || '' : '')}" placeholder="tenban@gmail.com"></label>
 <div class="hai-cot"><label class="truong">Điện thoại<input id="sPhone" type="tel" inputmode="tel" maxlength="20" value="${esc(ed ? ed.phone || '' : '')}"></label>
-<label class="truong">Ngày phép/năm<input id="sAnn" type="number" inputmode="numeric" min="0" max="60" value="${esc(ed && ed.annual != null ? ed.annual : '')}" placeholder="${esc(D().cfg.annual)}"></label></div>
+<label class="truong chi-nv">Ngày phép/năm<input id="sAnn" type="number" inputmode="numeric" min="0" max="60" value="${esc(ed && ed.annual != null ? ed.annual : '')}" placeholder="${esc(D().cfg.annual)}"></label></div>
 ${ed ? `<div class="hai-cot"><label class="truong">Mã PIN mới (4 số)<input id="sPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="Để trống: giữ nguyên"></label><div class="pin-tt"><span>Hiện tại</span><b>${pinDaDoi(ed) ? 'Đã đổi' : 'Mặc định 0000'}</b>${pinDaDoi(ed) ? `<button type="button" class="nut-phu nho do" data-pinreset="${esc(ed.id)}">Về 0000</button>` : ''}</div></div>` : ''}
-<label class="chk"><input type="checkbox" id="sMgr" ${ed && ed.isManager ? 'checked' : ''}> Là Admin (xếp lịch, duyệt đơn)</label>
+<label class="chk chi-nv"><input type="checkbox" id="sMgr" ${ed && ed.isManager ? 'checked' : ''}> Là Admin (xếp lịch, duyệt đơn)</label>
 <button class="nut-chinh ca-dong" type="submit">${ed ? 'Lưu' : 'Thêm'}</button>
 ${ed ? `<div class="hang-nut"><button type="button" class="nut-phu" data-toggle="${esc(ed.id)}">${ed.active === false ? 'Cho làm lại' : 'Ẩn (đã nghỉ việc)'}</button><button type="button" class="nut-phu" data-up="${esc(ed.id)}">Đưa lên trên</button><button type="button" class="nut-phu do" data-delst="${esc(ed.id)}">Xoá hẳn</button></div><p class="ghi">"Ẩn" giữ lịch cũ nhưng người đó không vào app được nữa.</p>` : ''}</form>`);
 }
@@ -810,7 +816,7 @@ function nextStart(sid) { // khoảng giờ sắp bắt đầu hôm nay (phút c
   return null;
 }
 function checkShiftSoon() {
-  if (store.auth.state !== 'ok' || !store.ready || !store.meId) return;
+  if (store.auth.state !== 'ok' || !store.ready || !store.meId || store.isCtv) return;
   const n = nextStart(store.meId); if (!n || n.left > 60) return;
   const key = `naia-nhac-${n.ds}-${n.a}`; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
   const text = `Ca của bạn bắt đầu lúc ${n.a} (còn ${n.left} phút), làm đến ${n.b}.`;
@@ -1024,6 +1030,10 @@ document.addEventListener('submit', async e => {
     const o = ed ? { ...ed } : { id: uid('s'), order: D().staff.reduce((m, x) => Math.max(m, x.order || 0), 0) + 1, active: true };
     const an = $('#sAnn').value.trim();
     Object.assign(o, { name, teamId: $('#sTeam').value, position: $('#sPos').value.trim(), email, phone: $('#sPhone').value.trim(), isManager: $('#sMgr').checked });
+    if (f.querySelector('input[name="sLoai"]:checked').value === 'ctv') {
+      if (eid && eid === store.meId) { toast('Không tự chuyển tài khoản của mình thành cộng tác viên được'); return; }
+      Object.assign(o, { ctv: true, teamId: '', isManager: false });
+    } else delete o.ctv;
     if (an === '') delete o.annual; else o.annual = Math.max(0, Math.min(60, Number(an) || 0));
     const np = $('#sPin') ? $('#sPin').value.trim() : '';
     if (np && !/^\d{4}$/.test(np)) { toast('Mã PIN phải đúng 4 chữ số'); return; }

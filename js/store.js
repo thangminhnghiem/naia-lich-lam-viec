@@ -23,7 +23,8 @@ const DEMO_STAFF = [
   { id: 'd3', name: 'Hoa', teamId: 'hk', position: 'Buồng phòng', order: 3, active: true, email: '' },
   { id: 'd4', name: 'Tuấn', teamId: 'bep', position: 'Đầu bếp', order: 4, active: true, email: '' },
   { id: 'd5', name: 'Vy', teamId: 'spa', position: 'Kỹ thuật viên', order: 5, active: true, email: '' },
-  { id: 'd6', name: 'Nam', teamId: 'sale', position: 'Sale', order: 6, active: true, email: '' }
+  { id: 'd6', name: 'Nam', teamId: 'sale', position: 'Sale', order: 6, active: true, email: '' },
+  { id: 'd7', name: 'Linh', teamId: '', position: 'Viết bài', order: 7, active: true, ctv: true, email: '' }
 ];
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -34,6 +35,7 @@ export const store = {
   auth: { state: 'loading', email: '', name: '' }, // loading | signedout | setup | noaccess | ok | error
   error: '',
   isMgr: false,
+  isCtv: false, // cộng tác viên (staff.ctv): chỉ có màn Việc, không đọc lịch / nhân sự / bảng tin
   meId: null,
   ready: false,
   data: { teams: [], staff: [], leaves: [], swaps: [], comments: [], notes: [], posts: [], logs: [], notifs: [], viec: [], cfg: { ...DEFAULT_CFG }, access: null, sched: {}, pins: {} },
@@ -51,6 +53,11 @@ let writeQ = Promise.resolve();
 function changed() { computeMe(); onChange(); }
 
 function computeMe() {
+  timToi();
+  const me = store.data.staff.find(s => s.id === store.meId);
+  store.isCtv = !!(me && me.ctv) && !store.isMgr;
+}
+function timToi() {
   const d = store.data;
   if (store.mode === 'demo') {
     // Dùng thử: tài khoản do người dùng chọn ở màn "Chọn tài khoản" (nhớ trên máy này)
@@ -89,8 +96,8 @@ export async function init(cb) {
       let sid = '';
       try { sid = String((await u.getIdTokenResult()).claims.staffId || ''); } catch (e) {}
       if (!sid) { fb.signOut(fb.auth); return; }
-      store.auth = { state: 'ok', email: '', name: '', staffId: sid };
-      subscribeAll(); changed(); return;
+      store.auth = { state: 'loading', email: '', name: '', staffId: sid };
+      changed(); vaoBangPin(sid); return;
     }
     store.auth = { state: 'loading', email: u.email || '', name: u.displayName || '' };
     changed();
@@ -111,8 +118,34 @@ export async function init(cb) {
   });
 }
 
+// Đăng nhập bằng PIN: đọc hồ sơ của chính mình trước để biết là nhân viên (tải dữ liệu chung) hay
+// cộng tác viên (quy tắc Firestore chỉ cho đọc hồ sơ và việc của mình).
+function vaoBangPin(sid) {
+  let loai = null;
+  unsubs.push(fb.onSnapshot(fb.doc(fb.db, 'staff', sid), s => {
+    if (!s.exists()) { fb.signOut(fb.auth); return; }
+    const p = { id: s.id, ...s.data() }, ctv = !!p.ctv;
+    if (loai !== null && loai !== ctv) { location.reload(); return; } // Admin vừa đổi loại tài khoản
+    if (loai === null || ctv) store.data.staff = [p];
+    if (loai === null) { loai = ctv; store.auth.state = 'ok'; if (ctv) subscribeViec(); else subscribeAll(); }
+    changed();
+  }, e => {
+    if (e.code === 'permission-denied') { fb.signOut(fb.auth); return; } // đã bị ẩn hoặc xoá khỏi Nhân sự
+    store.auth.state = 'error'; store.error = 'Không đọc được dữ liệu: ' + (e.code || e.message); changed();
+  }));
+}
+
+// Việc Hương giao (KPI): mỗi người chỉ tải việc của chính mình (quy tắc Firestore cũng chỉ cho đọc như vậy).
+function subscribeViec() {
+  const { db, collection, onSnapshot, query, where } = fb;
+  const vq = store.auth.staffId ? where('to', '==', store.auth.staffId) : where('toEmail', '==', lower(store.auth.email));
+  unsubs.push(onSnapshot(query(collection(db, 'viec'), vq), s => { store.data.viec = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady('viec'); changed(); }, e => {
+    console.warn(e); if (store.isCtv) { store.error = 'Mất kết nối dữ liệu (' + (e.code || '') + ')'; changed(); }
+  }));
+}
+
 function subscribeAll() {
-  const { db, collection, doc, onSnapshot, query, orderBy, limit, where } = fb;
+  const { db, collection, doc, onSnapshot, query, orderBy, limit } = fb;
   const err = e => { console.warn(e); store.error = 'Mất kết nối dữ liệu (' + (e.code || '') + ')'; changed(); };
   const col = name => onSnapshot(collection(db, name), s => { store.data[name] = s.docs.map(d => ({ id: d.id, ...d.data() })); markReady(name); changed(); }, err);
   unsubs.push(col('teams'), col('staff'), col('leaves'), col('swaps'), col('comments'), col('notes'), col('posts'));
@@ -126,13 +159,11 @@ function subscribeAll() {
   if (store.isMgr) unsubs.push(onSnapshot(collection(db, 'pins'), s => { store.data.pins = {}; s.docs.forEach(d => { store.data.pins[d.id] = 1; }); changed(); }, e => console.warn(e)));
   // Lịch sử sửa lịch: chỉ Admin đọc được (quy tắc Firestore chặn nhân viên), lấy 200 bản gần nhất.
   if (store.isMgr) unsubs.push(onSnapshot(query(collection(db, 'logs'), orderBy('at', 'desc'), limit(200)), s => { store.data.logs = s.docs.map(d => ({ id: d.id, ...d.data() })); changed(); }, e => console.warn(e)));
-  // Việc Hương giao (KPI): mỗi người chỉ tải việc của chính mình (quy tắc Firestore cũng chỉ cho đọc như vậy).
-  const vq = store.auth.staffId ? where('to', '==', store.auth.staffId) : where('toEmail', '==', lower(store.auth.email));
-  unsubs.push(onSnapshot(query(collection(db, 'viec'), vq), s => { store.data.viec = s.docs.map(d => ({ id: d.id, ...d.data() })); changed(); }, e => console.warn(e)));
+  subscribeViec();
   if (monthWatched) { const m = monthWatched; monthWatched = null; watchMonth(m); }
 }
 const loaded = new Set();
-function markReady(n) { loaded.add(n); if (['teams', 'staff', 'leaves'].every(x => loaded.has(x))) store.ready = true; }
+function markReady(n) { loaded.add(n); if ((store.isCtv ? ['viec'] : ['teams', 'staff', 'leaves']).every(x => loaded.has(x))) store.ready = true; }
 
 function stopAll() { unsubs.forEach(f => f()); unsubs = []; if (unsubMonth) unsubMonth(); unsubMonth = null; loaded.clear(); store.ready = false; }
 
@@ -140,7 +171,7 @@ export function watchMonth(ym) {
   if (store.mode === 'demo') return;
   if (monthWatched === ym && unsubMonth) return;
   monthWatched = ym;
-  if (!fb || store.auth.state !== 'ok') return;
+  if (!fb || store.auth.state !== 'ok' || store.isCtv) return;
   if (unsubMonth) unsubMonth();
   unsubMonth = fb.onSnapshot(fb.doc(fb.db, 'sched', ym), s => {
     store.data.sched[ym] = s.exists() ? clone(s.data().cells || {}) : {}; changed();
@@ -247,7 +278,7 @@ export async function getMonth(ym) {
 export function syncAccess() {
   if (store.mode === 'demo' || !store.isMgr) return;
   const a = store.data.access || {};
-  const act = store.data.staff.filter(s => s.active !== false && s.email);
+  const act = store.data.staff.filter(s => s.active !== false && s.email && !s.ctv); // cộng tác viên không vào bằng Google (chỉ tên + PIN)
   const emails = [...new Set(act.map(s => lower(s.email)))];
   const managers = [...new Set([lower(a.owner), ...act.filter(s => s.isManager).map(s => lower(s.email))].filter(Boolean))];
   const body = { owner: a.owner || '', emails, managers, owners: (a.owners || []).map(lower).filter(Boolean) };

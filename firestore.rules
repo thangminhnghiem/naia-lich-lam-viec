@@ -14,7 +14,10 @@ service cloud.firestore {
       && get(/databases/$(database)/documents/staff/$(sid())).data.get('active', true) != false; }
     function acc() { return get(/databases/$(database)/documents/config/access).data; }
     function isMgr() { return signedIn() && em() in acc().managers; }
-    function isMember() { return (signedIn() && (em() in acc().emails || em() in acc().managers)) || isPin(); }
+    // Cộng tác viên (staff.ctv, đăng nhập PIN): chỉ đọc hồ sơ của mình và việc được giao cho mình.
+    // Không phải thành viên nên không đọc được lịch, nhân sự, nghỉ phép, bảng tin, bình luận, thông báo.
+    function isCtv() { return isPin() && get(/databases/$(database)/documents/staff/$(sid())).data.get('ctv', false) == true; }
+    function isMember() { return (signedIn() && (em() in acc().emails || em() in acc().managers)) || (isPin() && !isCtv()); }
     // Owner (chủ Naia): email trong config/access.owners (Admin nhập ở Cài đặt). Dùng tab Nhân sự của app Naia Retreat.
     function isOwner() { return signedIn() && em() in acc().get('owners', []); }
     function canRead() { return isMember() || isOwner(); }
@@ -41,7 +44,7 @@ service cloud.firestore {
 
     // Team, nhân sự, lịch tháng: mọi người xem, chỉ quản lý sửa.
     match /teams/{id} { allow read: if canRead(); allow write: if isMgr(); }
-    match /staff/{id} { allow read: if canRead(); allow write: if isMgr(); }
+    match /staff/{id} { allow get: if isPin() && id == sid(); allow read: if canRead(); allow write: if isMgr(); }
     match /sched/{month} { allow read: if canRead(); allow write: if isBoss(); }
 
     // Đơn nghỉ và yêu cầu đổi ca: nhân viên tạo đơn của mình, chỉ quản lý duyệt.
@@ -116,7 +119,7 @@ service cloud.firestore {
       allow create: if isOwner()
         || (isMgr() && !kpiDoc(request.resource.data))
         || (laNguoiNhan(request.resource.data) && kpiDoc(request.resource.data) && request.resource.data.loai == 'giao'
-            && request.resource.data.tt == 'choxn' && request.resource.data.tao == 'nv' && isMember());
+            && request.resource.data.tt == 'choxn' && request.resource.data.tao == 'nv' && (isMember() || isCtv()));
       allow update: if isOwner()
         || (isMgr() && !kpiDoc(resource.data) && !kpiDoc(request.resource.data))
         || (kpiDoc(resource.data) && laNguoiNhan(resource.data) && suaHopLe(resource.data, request.resource.data));
