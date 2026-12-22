@@ -44,7 +44,7 @@ Thứ tự khi sửa giao diện: đọc các quy tắc ở trên → làm → s
 - Thông báo khi app đóng: sw.js có `push`/`notificationclick`; `config.js` `vapidKey` (chung Retreat). Apps Script Lịch `guiTinViec` (trigger 5 phút, menu "Bật thông báo việc"), nhớ trạng thái `TB_VIEC_LICH`. Tin cho Hương do Code.gs của Retreat (`tinKpi_`) gửi tới máy team 'owner'.
 
 ## Cộng tác viên chỉ nhận việc (22/12, người dùng yêu cầu)
-- `staff.ctv: true` (chọn "Loại tài khoản" trong Nhân sự; lưu thì `teamId: ''`, `isManager: false`). Chỉ có màn Việc (`store.isCtv`, `view()` luôn trả 'viec'): không thanh dưới, không chuông, KPI nằm cuối. `activeStaff()` KHÔNG gồm cộng tác viên; danh sách riêng là `ctvStaff()`.
+- `staff.ctv: true` (chọn "Loại tài khoản" trong Nhân sự; vẫn thuộc một team, `isManager: false`; Nhân sự và màn chọn tên hiện trong team, kèm nhãn "Cộng tác viên"). Chỉ có màn Việc (`store.isCtv`, `view()` luôn trả 'viec'): không thanh dưới, không chuông, KPI nằm cuối. `activeStaff()` KHÔNG gồm cộng tác viên; danh sách riêng là `ctvStaff()`.
 - Chỉ đăng nhập tên + PIN: `syncAccess` không đưa email của họ vào `config/access.emails` (rules không nhận ra cộng tác viên khi vào bằng Google).
 - Rules: `isCtv()` không phải `isMember()`, chỉ đọc `staff/{chính mình}` và `viec` của mình. Vì vậy `vaoBangPin` (store.js) đọc hồ sơ của mình trước rồi mới chọn `subscribeAll` hay chỉ `subscribeViec`. Thêm bộ sưu tập mới thì đừng mở cho `isPin()`, dùng `canRead()`.
 - App Naia Retreat: `nguoi()` trong nhan_su.js bỏ ctv; viec_owner.js vẫn giao việc cho ctv.
