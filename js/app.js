@@ -202,9 +202,9 @@ function pickScreen(ds, ts) {
   const list = ds || [...activeStaff(), ...ctvStaff()], tms = ts ? [...ts].sort((a, b) => (a.order || 0) - (b.order || 0)) : teams(), tOf = id => tms.find(t => t.id === id);
   let h = `<div class="chon-tk"><img class="logo-tk" src="icons/icon-192.png" alt=""><h2>Chọn tài khoản của bạn</h2><p class="ghi">Bấm vào tên mình rồi nhập mã PIN (mặc định 0000). Máy này sẽ nhớ cho lần sau.</p>
 <input id="timTen" class="o tim" type="search" placeholder="Tìm tên…" autocomplete="off" aria-label="Tìm tên">`;
-  for (const t of [...tms, { id: '__ctv', name: 'Cộng tác viên' }, { id: '__none', name: 'Khác' }]) {
-    const ppl = list.filter(p => p.ctv ? t.id === '__ctv' : t.id === '__none' ? !tOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.order || 0) - (b.order || 0)); if (!ppl.length) continue;
-    h += `<div class="nhom-tk"><div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ppl.map(p => `<button class="dong" data-acc="${esc(p.id)}" data-ten="${esc(fold(p.name))}">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}</div><span class="mui">›</span></button>`).join('')}</div></div>`;
+  for (const t of [...tms, { id: '__none', name: 'Khác' }]) {
+    const ppl = list.filter(p => t.id === '__none' ? !tOf(p.teamId) : p.teamId === t.id).sort((a, b) => !!a.ctv - !!b.ctv || (a.order || 0) - (b.order || 0)); if (!ppl.length) continue;
+    h += `<div class="nhom-tk"><div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ppl.map(p => `<button class="dong" data-acc="${esc(p.id)}" data-ten="${esc(fold(p.name))}">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : p.ctv ? '<span class="nhan xam">Cộng tác viên</span>' : ''}</div><span class="mui">›</span></button>`).join('')}</div></div>`;
   }
   return h + `<p class="trong" id="khongThay" hidden>Không thấy tên. Nhờ Admin thêm bạn vào Nhân sự.</p></div>`;
 }
@@ -523,13 +523,13 @@ function vNhanSu() {
   const yr = String(new Date().getFullYear());
   let h = `<div class="hang-nut" style="margin:4px 0 12px"><button class="nut-chinh" data-a="addstaff">+ Thêm nhân viên</button><button class="nut-phu" data-a="cfg">Cài đặt</button><button class="nut-phu" data-a="logs">Lịch sử sửa lịch</button></div>`;
   h += teamChips();
-  for (const t of [...teams(), { id: '__ctv', name: 'Cộng tác viên', color: '#888' }, { id: '__none', name: 'Chưa chọn team', color: '#888' }]) {
+  for (const t of [...teams(), { id: '__none', name: 'Chưa chọn team', color: '#888' }]) {
     if (UI.team && t.id !== UI.team) continue;
-    const ppl = D().staff.filter(p => p.ctv ? t.id === '__ctv' : t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.active === false) - (b.active === false) || (a.order || 0) - (b.order || 0));
-    if (!ppl.length && t.id.startsWith('__')) continue;
-    h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b>${t.id === '__ctv' ? '<span class="dem">chỉ nhận việc</span>' : t.id !== '__none' ? `<span class="dem">cần ${esc(t.minStaff ?? 0)}/ngày</span><button class="nut-phu nho" data-tedit="${esc(t.id)}">Sửa</button>` : ''}</div>`;
+    const ppl = D().staff.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.active === false) - (b.active === false) || !!a.ctv - !!b.ctv || (a.order || 0) - (b.order || 0));
+    if (!ppl.length && t.id === '__none') continue;
+    h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b>${t.id !== '__none' ? `<span class="dem">cần ${esc(t.minStaff ?? 0)}/ngày</span><button class="nut-phu nho" data-tedit="${esc(t.id)}">Sửa</button>` : ''}</div>`;
     if (!ppl.length) { h += `<p class="trong" style="padding:0 2px 6px">Chưa có ai.</p>`; continue; }
-    h += `<div class="ds">${ppl.map(p => `<button class="dong ${p.active === false ? 'tat' : ''}" data-edit="${esc(p.id)}">${avt(p)}<div class="giua"><b>${esc(p.name)}${p.active === false ? ' (đã nghỉ)' : ''}</b><span>${esc(p.position || '')}${p.email && !p.ctv ? ' · ' + esc(p.email) : ''}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}${p.ctv ? '' : `<span class="mo nho">phép ${remain(p.id, yr)}/${quota(p)}</span>`}</div></button>`).join('')}</div>`;
+    h += `<div class="ds">${ppl.map(p => `<button class="dong ${p.active === false ? 'tat' : ''}" data-edit="${esc(p.id)}">${avt(p)}<div class="giua"><b>${esc(p.name)}${p.active === false ? ' (đã nghỉ)' : ''}</b><span>${esc(p.position || '')}${p.email && !p.ctv ? ' · ' + esc(p.email) : ''}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}${p.ctv ? '<span class="nhan xam">Cộng tác viên</span>' : `<span class="mo nho">phép ${remain(p.id, yr)}/${quota(p)}</span>`}</div></button>`).join('')}</div>`;
   }
   h += `<div class="hang-nut"><button class="nut-phu" data-a="addteam">+ Thêm team</button></div>`;
   return h;
@@ -644,7 +644,7 @@ function sheetStaff(id) {
 <div class="truong" role="radiogroup" aria-label="Loại tài khoản">Loại tài khoản<div class="chips">${[['nv', 'Nhân viên có lịch làm'], ['ctv', 'Cộng tác viên']].map(([k, ten]) => `<label class="chip vk-chip"><input type="radio" name="sLoai" value="${k}" ${(ed && ed.ctv ? 'ctv' : 'nv') === k ? 'checked' : ''}>${ten}</label>`).join('')}</div></div>
 <p class="ghi chi-ctv">Cộng tác viên chỉ nhận việc: đăng nhập bằng tên và mã PIN, chỉ thấy việc và KPI của mình. Không có trong lịch làm, nghỉ phép, đổi ca và bảng tin.</p>
 <label class="truong">Họ tên<input id="sName" required maxlength="60" value="${esc(ed ? ed.name : '')}"></label>
-<div class="hai-cot"><label class="truong chi-nv">Team<select id="sTeam">${teams().map(t => `<option value="${esc(t.id)}" ${(ed ? ed.teamId : UI.team || (teams()[0] || {}).id) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+<div class="hai-cot"><label class="truong">Team<select id="sTeam">${teams().map(t => `<option value="${esc(t.id)}" ${(ed ? ed.teamId : UI.team || (teams()[0] || {}).id) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
 <label class="truong">Vị trí<input id="sPos" maxlength="40" value="${esc(ed ? ed.position || '' : '')}" placeholder="Trưởng ca"></label></div>
 <label class="truong chi-nv">Gmail đăng nhập<input id="sEmail" type="email" inputmode="email" autocapitalize="off" maxlength="100" value="${esc(ed ? ed.email || '' : '')}" placeholder="tenban@gmail.com"></label>
 <div class="hai-cot"><label class="truong">Điện thoại<input id="sPhone" type="tel" inputmode="tel" maxlength="20" value="${esc(ed ? ed.phone || '' : '')}"></label>
@@ -1032,7 +1032,7 @@ document.addEventListener('submit', async e => {
     Object.assign(o, { name, teamId: $('#sTeam').value, position: $('#sPos').value.trim(), email, phone: $('#sPhone').value.trim(), isManager: $('#sMgr').checked });
     if (f.querySelector('input[name="sLoai"]:checked').value === 'ctv') {
       if (eid && eid === store.meId) { toast('Không tự chuyển tài khoản của mình thành cộng tác viên được'); return; }
-      Object.assign(o, { ctv: true, teamId: '', isManager: false });
+      Object.assign(o, { ctv: true, isManager: false });
     } else delete o.ctv;
     if (an === '') delete o.annual; else o.annual = Math.max(0, Math.min(60, Number(an) || 0));
     const np = $('#sPin') ? $('#sPin').value.trim() : '';

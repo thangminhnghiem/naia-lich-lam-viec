@@ -24,7 +24,7 @@ const DEMO_STAFF = [
   { id: 'd4', name: 'Tuấn', teamId: 'bep', position: 'Đầu bếp', order: 4, active: true, email: '' },
   { id: 'd5', name: 'Vy', teamId: 'spa', position: 'Kỹ thuật viên', order: 5, active: true, email: '' },
   { id: 'd6', name: 'Nam', teamId: 'sale', position: 'Sale', order: 6, active: true, email: '' },
-  { id: 'd7', name: 'Linh', teamId: '', position: 'Viết bài', order: 7, active: true, ctv: true, email: '' }
+  { id: 'd7', name: 'Linh', teamId: 'mkt', position: 'Viết bài', order: 7, active: true, ctv: true, email: '' }
 ];
 
 const clone = o => JSON.parse(JSON.stringify(o));

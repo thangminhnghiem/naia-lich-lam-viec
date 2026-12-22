@@ -223,13 +223,13 @@ function soNgay_(tu, den) {
 function ghiNhanSu_(ss, teams, staffAll, tenTeam, luc) {
   const t = tab_(ss, 'Nhân sự', 0);
   tieuDe_(t, 'Nhân sự Naia', 8, luc);
-  const tieuDe = ['Team', 'Tên', 'Chức vụ', 'Admin', 'Phép năm (ngày)', 'Số điện thoại', 'Email', 'Đang làm'];
+  const tieuDe = ['Team', 'Tên', 'Chức vụ', 'Loại', 'Phép năm (ngày)', 'Số điện thoại', 'Email', 'Đang làm'];
   dauBang_(t, 3, tieuDe);
   const thuTu = {}; teams.forEach(function (x, i) { thuTu[x.id] = i; });
   const hang = staffAll.slice().sort(function (a, b) {
     return (a.active === false) - (b.active === false) || (thuTu[a.teamId] || 99) - (thuTu[b.teamId] || 99) || (a.order || 0) - (b.order || 0);
   }).map(function (p) {
-    return [p.ctv ? 'Cộng tác viên' : tenTeam[p.teamId] || p.teamId || '', p.name || '', p.position || '', p.isManager ? 'Admin' : '',
+    return [tenTeam[p.teamId] || p.teamId || '', p.name || '', p.position || '', p.isManager ? 'Admin' : p.ctv ? 'Cộng tác viên' : '',
       p.annual === null || p.annual === undefined ? '' : p.annual, p.phone ? "'" + p.phone : '', p.email || '', p.active === false ? 'Đã nghỉ' : 'Có'];
   });
   if (hang.length) t.getRange(4, 1, hang.length, tieuDe.length).setValues(hang);
@@ -256,7 +256,8 @@ function ghiThang_(ss, ym, cells, teams, staffAll, leaves, tenTeam, luc) {
       if (ds >= l.from && ds <= (l.to || l.from)) nghi[l.staffId + '|' + d] = l.type || 'Nghỉ phép';
     }
   });
-  const coTrongThang = function (p) { return p.active !== false || cells[p.id]; };
+  // Cộng tác viên không có lịch làm: chỉ hiện nếu tháng đó có ca (trước đây là nhân viên).
+  const coTrongThang = function (p) { return (p.active !== false && !p.ctv) || cells[p.id]; };
   const hang = [], nen = [];
   teams.forEach(function (tm) {
     staffAll.filter(function (p) { return p.teamId === tm.id && coTrongThang(p); }).forEach(function (p) {
