@@ -458,17 +458,17 @@ function guiTinViec() {
         if (dangLam && x.han && x.han <= mai) n[2] = x.han;
         if (dangLam && x.han && x.han < bay) n[3] = x.han;
       } else {
-        if (!truoc && x.tao === 'owner') them(x.to, '📌 Hương giao việc: ' + ten + (x.han ? ' · hạn ' + nhanHanViec_(x.han) : ''));
-        if (truoc && s[0] === 'choxn' && x.tt === 'nhan' && !x.tuXn) them(x.to, '✓ Hương đã xác nhận: ' + ten + ' · hạn ' + nhanHanViec_(x.han));
-        if (truoc && s[0] === 'choduyet' && x.tt === 'xong') them(x.to, '🎉 Hương bấm Đạt: ' + ten + (x.dungHan ? ' (đúng hạn)' : ''));
+        if (!truoc && (x.tao === 'owner' || x.tao === 'admin')) them(x.to, '📌 ' + (x.tao === 'admin' ? 'Admin' : 'Hương') + ' giao việc: ' + ten + (x.han ? ' · hạn ' + nhanHanViec_(x.han) : ''));
+        if (truoc && s[0] === 'choxn' && x.tt === 'nhan' && !x.tuXn) them(x.to, '✓ ' + (x.boi || 'Hương') + ' đã xác nhận: ' + ten + ' · hạn ' + nhanHanViec_(x.han));
+        if (truoc && s[0] === 'choduyet' && x.tt === 'xong') them(x.to, '🎉 ' + (x.boi || 'Hương') + ' bấm Đạt: ' + ten + (x.dungHan ? ' (đúng hạn)' : ''));
         if (truoc && s[0] === 'choduyet' && x.tt === 'nhan') {
-          const ly = bl.filter(function (c) { return c && c.ai === 'owner'; }).pop();
-          them(x.to, '↩ Hương trả lại: ' + ten + (ly ? ' · ' + ganViec_(ly.text) : ''));
+          const ly = bl.filter(function (c) { return c && (c.ai === 'owner' || c.ai === 'admin'); }).pop();
+          them(x.to, '↩ ' + (x.boi || 'Hương') + ' trả lại: ' + ten + (ly ? ' · ' + ganViec_(ly.text) : ''));
         }
-        if (s[1] && !xd) them(x.to, (x.han !== (truoc && truoc[5]) && x.soDoi ? '📅 Hương đồng ý dời hạn: ' : '📅 Hương trả lời xin dời hạn: ') + ten + ' · hạn ' + nhanHanViec_(x.han));
+        if (s[1] && !xd) them(x.to, (x.han !== (truoc && truoc[5]) && x.soDoi ? '📅 ' + (x.boi || 'Hương') + ' đồng ý dời hạn: ' : '📅 ' + (x.boi || 'Hương') + ' trả lời xin dời hạn: ') + ten + ' · hạn ' + nhanHanViec_(x.han));
         if (dangLam && x.han && x.han > bay && x.han <= mai && s[2] !== x.han) { them(x.to, '⏰ Còn dưới 1 ngày: ' + ten + ' · hạn ' + nhanHanViec_(x.han)); n[2] = x.han; }
         if (dangLam && x.han && x.han < bay && s[3] !== x.han) { them(x.to, '❗ Quá hạn: ' + ten + ' · hạn ' + nhanHanViec_(x.han)); n[3] = x.han; }
-        bl.slice(s[4] || 0).forEach(function (c) { if (c && c.ai === 'owner') them(x.to, '💬 Hương: ' + ganViec_(c.text) + ' (việc: ' + ten.slice(0, 50) + ')'); });
+        bl.slice(s[4] || 0).forEach(function (c) { if (c && (c.ai === 'owner' || c.ai === 'admin')) them(x.to, '💬 ' + (c.ai === 'admin' ? 'Admin' : 'Hương') + ': ' + ganViec_(c.text) + ' (việc: ' + ten.slice(0, 50) + ')'); });
       }
       n[5] = x.han || '';
       if (x.tt === 'xong' && String(x.xongLuc || '') < tuan) return;   // xong hơn 7 ngày: thôi nhớ

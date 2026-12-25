@@ -100,7 +100,8 @@ service cloud.firestore {
     // Việc giữa Hương (Owner) và thư ký (Admin) + việc Hương giao có KPI (21/12, kpi: true).
     // - Việc cũ (không kpi): chỉ Admin + Hương, như trước (app Naia Retreat, viec_owner.js).
     // - Việc KPI: người được giao (to = staffId khi đăng nhập PIN, toEmail khi đăng nhập Google) đọc / ghi việc của mình,
-    //   nhưng không tự xác nhận hạn, không tự bấm Đạt, không sửa hạn đã xác nhận. Chỉ Hương xác nhận / duyệt.
+    //   nhưng không tự xác nhận hạn, không tự bấm Đạt, không sửa hạn đã xác nhận. Hương và Admin xác nhận / duyệt
+    //   (25/12: Admin giao + duyệt việc KPI ở chế độ Quản lý của app Naia Retreat, như Hương).
     //   Admin đọc được mọi việc (giao diện app Lịch chỉ hiện việc của chính mình).
     function kpiDoc(d) { return d.get('kpi', false) == true; }
     function laNguoiNhan(d) { return (isPin() && d.get('to', '') == sid()) || (signedIn() && d.get('toEmail', '') != '' && d.get('toEmail', '') == em()); }
@@ -116,14 +117,12 @@ service cloud.firestore {
     }
     match /viec/{id} {
       allow read: if isMgr() || isOwner() || laNguoiNhan(resource.data);
-      allow create: if isOwner()
-        || (isMgr() && !kpiDoc(request.resource.data))
+      allow create: if isOwner() || isMgr()
         || (laNguoiNhan(request.resource.data) && kpiDoc(request.resource.data) && request.resource.data.loai == 'giao'
             && request.resource.data.tt == 'choxn' && request.resource.data.tao == 'nv' && (isMember() || isCtv()));
-      allow update: if isOwner()
-        || (isMgr() && !kpiDoc(resource.data) && !kpiDoc(request.resource.data))
+      allow update: if isOwner() || isMgr()
         || (kpiDoc(resource.data) && laNguoiNhan(resource.data) && suaHopLe(resource.data, request.resource.data));
-      allow delete: if isOwner() || (isMgr() && !kpiDoc(resource.data))
+      allow delete: if isOwner() || isMgr()
         || (kpiDoc(resource.data) && laNguoiNhan(resource.data) && resource.data.tt == 'choxn');
     }
 

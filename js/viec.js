@@ -62,7 +62,7 @@ export const showViecTab = () => !!store.meId && (myTasks().length > 0 || store.
 const KHOA_XEM = 'naia-viec-xem';
 export function soViec() {
   const moc = localStorage.getItem(KHOA_XEM) || '';
-  return myTasks().filter(x => mo(x) && (quaHan(x) || sapHan(x) || (x.bl || []).some(c => c.ai === 'owner' && String(c.at) > moc))).length;
+  return myTasks().filter(x => mo(x) && (quaHan(x) || sapHan(x) || (x.bl || []).some(c => (c.ai === 'owner' || c.ai === 'admin') && String(c.at) > moc))).length;
 }
 export function daXemViec() { try { localStorage.setItem(KHOA_XEM, new Date().toISOString()); } catch (e) {} }
 
@@ -83,6 +83,7 @@ function nhanTt(x) {
 function phu(x) {
   const e = H.esc, a = [];
   if (x.han) a.push((quaHan(x) ? `Hạn ${e(nhanHan(x.han))} · trễ ${soNgayTre(x.han, new Date())} ngày` : `Hạn ${e(nhanHan(x.han))}`));
+  if (x.tao === 'admin') a.push('Admin giao');
   if (x.uuTien === 'gap') a.push('Gấp');
   if (x.lap) a.push(x.lap === 'tuan' ? 'lặp mỗi tuần' : 'lặp mỗi tháng');
   if (ttCua(x) === 'choxn') a.push('chờ Hương xác nhận hạn');
@@ -138,7 +139,7 @@ ${sua ? '<button class="nut-phu do" type="button" data-a="vkXoa">Xoá việc nà
 function sheetMo(id) {
   const x = myTasks().find(o => o.id === id); if (!x) return;
   const e = H.esc, t = ttCua(x);
-  const buoc = ['Đã ghi', 'Hương xác nhận', 'Đang làm', 'Chờ duyệt', 'Đạt'];
+  const buoc = ['Đã ghi', x.tao === 'admin' ? 'Admin giao' : 'Hương xác nhận', 'Đang làm', 'Chờ duyệt', 'Đạt'];
   const toi = xong(x) ? 5 : t === 'choduyet' ? 3 : t === 'nhan' ? 2 : 1;
   let b = `<ol class="vk-buoc" aria-label="Tiến độ">${buoc.map((s, i) => `<li class="${i < toi ? 'xong' : i === toi ? 'nay' : ''}">${s}</li>`).join('')}</ol>`;
   if (x.nguon) b += `<div class="vk-goc"><small>Hương nhắn${x.giaoNgay ? ' · ' + e(x.giaoNgay.slice(8) + '/' + x.giaoNgay.slice(5, 7)) : ''}</small>${e(x.nguon)}</div>`;
@@ -154,8 +155,8 @@ function sheetMo(id) {
 <div class="hang-nut vk-2nut">${t === 'choxn' ? `<button class="nut-phu" data-a="vkSua" data-id="${e(x.id)}">Sửa việc</button>` : x.xinDoi ? '' : `<button class="nut-phu" data-a="vkDoi" data-id="${e(x.id)}">Xin dời hạn</button>`}</div>`;
   }
   if (t === 'choduyet') b += `<p class="bao">Đã báo xong lúc ${e(gioLuc(x.baoXongLuc))}${new Date(x.baoXongLuc) <= new Date(x.han) ? ' (đúng hạn)' : ''}. Chờ Hương duyệt.</p>`;
-  if (xong(x)) b += `<p class="bao">Hương bấm <b>Đạt</b> lúc ${e(gioLuc(x.xongLuc))}. ${x.dungHan ? 'Tính là đúng hạn.' : 'Tính là trễ hạn.'}</p>`;
-  const bl = (x.bl || []).map(c => `<div class="vk-bl ${c.ai === 'owner' ? 'huong' : ''}"><b>${e(c.ai === 'owner' ? 'Hương' : c.ten || 'Bạn')}</b> <span class="mo">${e(gioLuc(c.at))}</span><div>${e(c.text)}</div></div>`).join('');
+  if (xong(x)) b += `<p class="bao">${e(x.boi || 'Hương')} bấm <b>Đạt</b> lúc ${e(gioLuc(x.xongLuc))}. ${x.dungHan ? 'Tính là đúng hạn.' : 'Tính là trễ hạn.'}</p>`;
+  const bl = (x.bl || []).map(c => `<div class="vk-bl ${c.ai === 'owner' || c.ai === 'admin' ? 'huong' : ''}"><b>${e(c.ai === 'owner' ? 'Hương' : c.ai === 'admin' ? 'Admin' : c.ten || 'Bạn')}</b> <span class="mo">${e(gioLuc(c.at))}</span><div>${e(c.text)}</div></div>`).join('');
   b += `<div class="dau-nhom" style="margin-top:20px"><h2 style="font-size:18px">Trao đổi với Hương</h2></div>${bl || '<p class="trong">Chưa có trao đổi.</p>'}
 <form id="vkBl" class="form" data-id="${e(x.id)}" style="margin-top:8px"><label class="truong">Viết cho Hương<textarea id="vkBlText" maxlength="500"></textarea></label><button class="nut-phu" type="submit">Gửi</button></form>`;
   const ls = (x.lichSu || []).slice(-12).reverse();
