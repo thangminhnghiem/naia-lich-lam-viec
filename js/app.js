@@ -59,12 +59,17 @@ try { const m = localStorage.getItem('naia-lich-mode'); if (m === 'ngay' || m ==
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
 setErrorHandler(toast);
-function ask(msg, withInput) {
+// nut: { co, khong, nguy } = chữ trên 2 nút; nguy = nút đồng ý làm mất dữ liệu nên nút an toàn được tô đậm
+function ask(msg, withInput, { co = 'Đồng ý', khong = 'Huỷ', nguy = false } = {}) {
   return new Promise(r => {
     const d = $('#dlg'); $('#dlgMsg').innerHTML = esc(msg) + (withInput ? '<input id="dlgIn" class="o" maxlength="200">' : '');
     const done = v => { d.close(); r(v); };
-    $('#dlgYes').onclick = () => done(withInput ? $('#dlgIn').value.trim() : true);
-    $('#dlgNo').onclick = () => done(withInput ? null : false);
+    const yes = $('#dlgYes'), no = $('#dlgNo');
+    yes.textContent = co; no.textContent = khong;
+    yes.className = nguy ? 'nut-phu do' : 'nut-chinh'; no.className = nguy ? 'nut-chinh' : 'nut-phu';
+    yes.onclick = () => done(withInput ? $('#dlgIn').value.trim() : true);
+    no.onclick = () => done(withInput ? null : false);
+    d.oncancel = e => { e.preventDefault(); no.onclick(); }; // phím Esc = Huỷ
     d.showModal();
   });
 }
@@ -569,10 +574,23 @@ function pushNew() {
 function openSheet(title, body) {
   $('#sheetBody').innerHTML = `<div class="sheet-dau"><b>${esc(title)}</b><button class="xong" data-a="closeSheet">Đóng</button></div>${body}`;
   const s = $('#sheet'); if (!s.open) s.showModal(); s.scrollTop = 0;
+  mauDau = mauNhap();
 }
+// Đang nhập dở: các ô trong bảng khác lúc mới mở. Người dùng tự đóng (nút Đóng, chạm ra ngoài, vuốt xuống, Esc, nút Quay lại) thì hỏi trước.
+let mauDau = '', dangHoi = false;
+function mauNhap() { return JSON.stringify([...document.querySelectorAll('#sheetBody form :is(input, select, textarea)')].map(o => o.type === 'checkbox' || o.type === 'radio' ? o.checked : o.value.trim())); }
+const nhapDo = () => $('#sheet').open && mauNhap() !== mauDau;
+async function boNhapDo() { // true = không có gì dở, hoặc người dùng chọn bỏ
+  if (!nhapDo()) return true;
+  if (dangHoi) return false;
+  dangHoi = true;
+  try { return await ask('Nội dung đang nhập chưa được gửi. Bỏ nội dung này?', false, { co: 'Bỏ', khong: 'Nhập tiếp', nguy: true }); } finally { dangHoi = false; }
+}
+async function xinDong() { if (await boNhapDo()) closeSheet(); }
 function closeSheet() { const s = $('#sheet'); if (s.open) s.close(); }
-setupViec({ esc, openSheet, closeSheet, toast, ask, render: () => render() });
-$('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });
+setupViec({ esc, openSheet, closeSheet, boNhapDo, toast, ask, render: () => render() });
+$('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) xinDong(); });
+$('#sheet').addEventListener('xindong', e => { if (nhapDo()) { e.preventDefault(); xinDong(); } }); // vuốt xuống / Esc (apple.js)
 
 const staffOpts = (list, sel) => list.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}${teamOf(p.teamId) ? ' · ' + esc(teamOf(p.teamId).name) : ''}</option>`).join('');
 const canActFor = () => store.isMgr ? activeStaff() : activeStaff().filter(p => p.id === store.meId);
@@ -862,7 +880,7 @@ document.addEventListener('click', async e => {
     case 'resetDemo': if (await ask('Xoá toàn bộ dữ liệu dùng thử trên máy này?')) resetDemo(); return;
     case 'bell': location.hash = '#thongbao'; return;
     case 'account': sheetAccount(); return;
-    case 'closeSheet': closeSheet(); return;
+    case 'closeSheet': xinDong(); return;
     case 'prev': case 'next': goMonth(shiftYm(UI.month, ds.a === 'prev' ? -1 : 1)); render(); return;
     case 'now': goMonth(ymOf(todayS)); UI.day = todayS; render(); return;
     case 'xinnghi': sheetLeave(); return;
@@ -1057,14 +1075,14 @@ document.addEventListener('submit', async e => {
     closeSheet(); setCfg({ annual: ann, presets: [...new Set(pre)].slice(0, 12) }); if (own) setOwners(own); toast('Đã lưu cài đặt');
   }
 });
-window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { xinDong(); render(); window.scrollTo(0, 0); });
 window.addEventListener('scroll', () => document.body.classList.toggle('da-cuon', window.scrollY > 30), { passive: true });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const coSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
   // Có bản app mới: tải lại khi không đang nhập dở (không có bảng nào đang mở), hoặc lần sau mở lại app
   let canTai = false;
-  const taiLai = () => { if (!canTai) return; if (document.querySelector('dialog[open]') && !document.hidden) return; canTai = false; location.reload(); };
+  const taiLai = () => { if (!canTai) return; if (nhapDo() || (document.querySelector('dialog[open]') && !document.hidden)) return; canTai = false; location.reload(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!coSW) return; canTai = true; taiLai(); });
   document.addEventListener('visibilitychange', taiLai);
   document.addEventListener('close', taiLai, true);

@@ -84,7 +84,9 @@ const DP = HTMLDialogElement.prototype, realOpen = d => Object.getOwnPropertyDes
     setY(H); toRest(0);
   };
   S.close = function () { if (realOpen(S) && !closing) dismiss(anim ? anim.v : 0); };
-  S.addEventListener('cancel', e => { e.preventDefault(); S.close(); }); // phím Esc
+  // Người dùng muốn đóng: app.js chặn lại khi đang nhập dở để hỏi trước
+  const choDong = () => S.dispatchEvent(new CustomEvent('xindong', { cancelable: true }));
+  S.addEventListener('cancel', e => { if (e.target !== S) return; e.preventDefault(); if (choDong()) S.close(); }); // phím Esc
 
   const start = py => { if (anim) anim.stop(); anim = null; H = S.offsetHeight || 1; drag = { y0: py, base: y, t: tracker() }; drag.t.add(y); S.classList.add('ap-keo'); };
   const move = py => {
@@ -94,7 +96,7 @@ const DP = HTMLDialogElement.prototype, realOpen = d => Object.getOwnPropertyDes
   };
   const end = () => {
     if (!drag) return; const v = drag.t.v(); drag = null; S.classList.remove('ap-keo');
-    if (y + project(v) > H * 0.5 && v > -100) dismiss(v); else toRest(v);
+    if (y + project(v) > H * 0.5 && v > -100) { if (choDong()) dismiss(v); else toRest(0); } else toRest(v);
   };
   // Cảm ứng: kéo ở thanh kéo / tiêu đề, hoặc kéo xuống khi nội dung đang ở đầu
   let t0 = null;
