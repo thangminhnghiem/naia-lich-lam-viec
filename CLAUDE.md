@@ -49,3 +49,6 @@ Thứ tự khi sửa giao diện: đọc các quy tắc ở trên → làm → s
 - Rules: `isCtv()` không phải `isMember()`, chỉ đọc `staff/{chính mình}` và `viec` của mình. Vì vậy `vaoBangPin` (store.js) đọc hồ sơ của mình trước rồi mới chọn `subscribeAll` hay chỉ `subscribeViec`. Thêm bộ sưu tập mới thì đừng mở cho `isPin()`, dùng `canRead()`.
 - App Naia Retreat: `nguoi()` trong nhan_su.js bỏ ctv; viec_owner.js vẫn giao việc cho ctv.
 - Admin giao / duyệt việc KPI (25/12, Thang): chế độ Quản lý của app Naia Retreat (tab PA) có Việc & KPI giống Hương: giao, xác nhận hạn, Đạt / Trả lại, dời hạn, xem KPI cả team. viec có `tao: 'admin'`, `boi` ('Hương' | 'Admin', người xác nhận / duyệt gần nhất), bình luận `ai: 'admin'`. Rules: isMgr ghi mọi việc như isOwner. viec.js + Code.gs Lịch hiện "Admin" thay "Hương" theo `tao` / `boi` / `c.ai`.
+
+## Hỏi trước khi bỏ nội dung đang nhập (27/12, naia-lich-v62)
+- Người dùng tự đóng bảng (nút Đóng, chạm ra ngoài, vuốt xuống, Esc, Quay lại) → `xinDong()`: ô trong form khác lúc mở (`mauDau` / `nhapDo()`) thì hỏi "Nhập tiếp | Bỏ". `closeSheet()` = đóng ngay, chỉ dùng sau khi lưu / gửi. apple.js phát sự kiện `xindong` (chặn được) trước khi vuốt đóng. Có bản mới cũng không tự tải lại khi đang nhập dở.

@@ -179,8 +179,8 @@ export async function viecClick(a, t) {
   switch (a) {
     case 'vkTab': UIV.tab = t.dataset.t; H.render(); return true;
     case 'vkMoi': sheetGhi(null); return true;
-    case 'vkSua': sheetGhi(myTasks().find(o => o.id === t.dataset.id)); return true;
-    case 'vkDoi': sheetDoi(t.dataset.id); return true;
+    case 'vkSua': if (await H.boNhapDo()) sheetGhi(myTasks().find(o => o.id === t.dataset.id)); return true;
+    case 'vkDoi': if (await H.boNhapDo()) sheetDoi(t.dataset.id); return true;
     case 'vkXoa': {
       const id = document.querySelector('#vkForm').dataset.id, x = myTasks().find(o => o.id === id);
       if (!x || x.tt !== 'choxn') { H.toast('Chỉ xoá được việc chưa được Hương xác nhận'); return true; }
@@ -227,7 +227,8 @@ export function viecSubmit(f) {
   if (f.id === 'vkBl') {
     const x = myTasks().find(o => o.id === f.dataset.id), text = v('#vkBlText').trim(); if (!x || !text) return true;
     put('viec', { ...x, bl: (x.bl || []).concat([{ ai: 'nv', ten: meName(), text: text.slice(0, 500), at: now }]) });
-    sheetMo(x.id); return true;
+    const giu = ['#vkLink', '#vkNote'].map(s => [s, (document.querySelector(s) || {}).value]); // gửi trao đổi không làm mất phần báo xong đang gõ
+    sheetMo(x.id); giu.forEach(([s, t]) => { const o = document.querySelector(s); if (o && t != null) o.value = t; }); return true;
   }
   return false;
 }
