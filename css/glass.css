@@ -296,7 +296,7 @@ html.glass #toast { font-size: var(--c-nho); font-weight: 400; border-radius: 16
 html.glass {
   --g-nen: rgba(255,255,255,.55); --g-long: rgba(255,255,255,.42); --g-vien: rgba(255,255,255,.78); --g-sang: rgba(255,255,255,.95);
   --g-bong: 0 1px 2px rgba(30,35,45,.04), 0 8px 24px rgba(30,35,45,.07); --g-mo: blur(22px) saturate(170%); --g-mo-day: blur(34px) saturate(190%);
-  --k-day: rgba(255,255,255,.86); --k-bang: rgba(255,255,255,.78);
+  --k-day: rgba(255,255,255,.95); --k-bang: rgba(255,255,255,.78);
   --mo: #4c5059; --chinh: #215a77; --gap: #b80012; --vua: #873c00; --phep: #a62a4b; /* chữ đậm hơn một chút để đạt ≥ 4,5:1 trên kính */
   --g-ban: #eef2f5; background-color: #e9edf1;
 }
@@ -312,7 +312,7 @@ html.glass body::before {
   html.glass {
     --g-nen: rgba(255,255,255,.07); --g-long: rgba(255,255,255,.05); --g-vien: rgba(255,255,255,.14); --g-sang: rgba(255,255,255,.22);
     --g-bong: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
-    --k-day: rgba(28,31,38,.86); --k-bang: rgba(40,43,50,.78);
+    --k-day: rgba(28,31,38,.95); --k-bang: rgba(40,43,50,.78);
     --mo: #babec7; --gap: #ff918a; --chinh: #7cc4e4; --vua: #ffb340; --phep: #ff8fae;
     --g-ban: #1b1f25; background-color: #0d0f13;
   }
