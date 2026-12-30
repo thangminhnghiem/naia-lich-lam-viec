@@ -7,6 +7,7 @@
 //       tao 'nv' | 'owner', by, byEmail, createdAt, xnLuc, tuXn, xinDoi {han, lyDo, at} | null, soDoi,
 //       ketQua {link, note}, baoXongLuc, traLai, xongLuc, dungHan, bl [{ai, ten, text, at}], lichSu [{at, text}]}
 // Quá 24 giờ Hương chưa xác nhận → coi như đồng ý (Apps Script file Sheet Lịch ghi tt 'nhan', tuXn).
+import { MUI, ICON_THEM } from './icon.js';
 import { store, put, del, lower, saveDevice, removeDevice } from './store.js';
 import { firebaseConfig, vapidKey } from './config.js';
 
@@ -91,7 +92,7 @@ function phu(x) {
   if (x.traLai && ttCua(x) === 'nhan') a.push(`bị trả lại ${x.traLai} lần`);
   return a.join(' · ');
 }
-const dong = x => `<button class="dong" data-vk="${H.esc(x.id)}"><div class="giua"><b>${H.esc(x.text)}</b><span class="${quaHan(x) ? 'do' : ''}">${phu(x)}</span></div><div class="phai">${nhanTt(x)}</div><span class="mui" aria-hidden="true">›</span></button>`;
+const dong = x => `<button class="dong" data-vk="${H.esc(x.id)}"><div class="giua"><b>${H.esc(x.text)}</b><span class="${quaHan(x) ? 'do' : ''}">${phu(x)}</span></div><div class="phai">${nhanTt(x)}</div>${MUI}</button>`;
 const nhom = (tieu, ds) => ds.length ? `<div class="dau-nhom"><h2>${tieu}<small class="vk-so">${ds.length}</small></h2></div><div class="the ds vk-ds">${ds.map(dong).join('')}</div>` : '';
 const theoHan = (a, b) => String(a.han || '9').localeCompare(String(b.han || '9'));
 
@@ -111,11 +112,11 @@ export function vViec() {
     h += nhom('Quá hạn', qh) + nhom('Sắp đến hạn', sh) + nhom('Đang làm', lam) + nhom('Chờ Hương', cho);
     if (!dangMo.length) h += `<p class="trong">Không có việc nào đang mở. Khi Hương nhắn giao việc, bấm nút bên dưới để ghi lại.</p>`;
   } else {
-    h += daXong.length ? `<div class="the ds vk-ds" style="margin-top:6px">${daXong.slice(0, 60).map(dong).join('')}</div>` : `<p class="trong">Chưa có việc nào được Hương bấm Đạt.</p>`;
+    h += daXong.length ? `<div class="the ds vk-ds" style="margin-top:8px">${daXong.slice(0, 60).map(dong).join('')}</div>` : `<p class="trong">Chưa có việc nào được Hương bấm Đạt.</p>`;
   }
   if (store.isCtv) h += `<div class="vk-kpi-cuoi">${oKpi}</div>`;
   h += oThongBao();
-  h += `<div class="vk-cach"></div><button class="nut-chinh ca-dong vk-them" data-a="vkMoi">+ Ghi việc Hương giao</button>`;
+  h += `<div class="vk-cach"></div><button class="nut-chinh ca-dong vk-them" data-a="vkMoi">${ICON_THEM}Ghi việc Hương giao</button>`;
   return h;
 }
 
@@ -148,7 +149,7 @@ function sheetMo(id) {
   if (x.xinDoi) b += `<p class="bao">Đã xin dời hạn sang <b>${e(nhanHan(x.xinDoi.han))}</b>, chờ Hương đồng ý.</p>`;
   if (x.ketQua && (x.ketQua.link || x.ketQua.note)) b += `<div class="vk-goc"><small>Kết quả đã báo</small>${x.ketQua.link ? `<a href="${e(/^https?:\/\//.test(x.ketQua.link) ? x.ketQua.link : 'https://' + x.ketQua.link)}" target="_blank" rel="noopener">${e(x.ketQua.link)}</a><br>` : ''}${e(x.ketQua.note || '')}</div>`;
   if (mo(x) && t !== 'choduyet') {
-    b += `<form id="vkXong" class="form" data-id="${e(x.id)}" style="margin-top:12px">
+    b += `<form id="vkXong" class="form" data-id="${e(x.id)}" style="margin-top:16px">
 <label class="truong">Link kết quả (bài đăng, Drive, Canva…)<input id="vkLink" inputmode="url" autocomplete="off" placeholder="https://" value="${e(x.ketQua ? x.ketQua.link : '')}"></label>
 <label class="truong">Ghi chú cho Hương<textarea id="vkNote" maxlength="800">${e(x.ketQua ? x.ketQua.note : '')}</textarea></label>
 <button class="nut-chinh ca-dong" type="submit">Báo xong, gửi Hương duyệt</button></form>
@@ -157,7 +158,7 @@ function sheetMo(id) {
   if (t === 'choduyet') b += `<p class="bao">Đã báo xong lúc ${e(gioLuc(x.baoXongLuc))}${new Date(x.baoXongLuc) <= new Date(x.han) ? ' (đúng hạn)' : ''}. Chờ Hương duyệt.</p>`;
   if (xong(x)) b += `<p class="bao">${e(x.boi || 'Hương')} bấm <b>Đạt</b> lúc ${e(gioLuc(x.xongLuc))}. ${x.dungHan ? 'Tính là đúng hạn.' : 'Tính là trễ hạn.'}</p>`;
   const bl = (x.bl || []).map(c => `<div class="vk-bl ${c.ai === 'owner' || c.ai === 'admin' ? 'huong' : ''}"><b>${e(c.ai === 'owner' ? 'Hương' : c.ai === 'admin' ? 'Admin' : c.ten || 'Bạn')}</b> <span class="mo">${e(gioLuc(c.at))}</span><div>${e(c.text)}</div></div>`).join('');
-  b += `<div class="dau-nhom" style="margin-top:20px"><h2 style="font-size:18px">Trao đổi với Hương</h2></div>${bl || '<p class="trong">Chưa có trao đổi.</p>'}
+  b += `<div class="dau-nhom" style="margin-top:24px"><h2 style="font-size:var(--c-than)">Trao đổi với Hương</h2></div>${bl || '<p class="trong">Chưa có trao đổi.</p>'}
 <form id="vkBl" class="form" data-id="${e(x.id)}" style="margin-top:8px"><label class="truong">Viết cho Hương<textarea id="vkBlText" maxlength="500"></textarea></label><button class="nut-phu" type="submit">Gửi</button></form>`;
   const ls = (x.lichSu || []).slice(-12).reverse();
   if (ls.length) b += `<details class="vk-ls"><summary>Lịch sử (${(x.lichSu || []).length})</summary>${ls.map(l => `<p><span class="mo">${e(gioLuc(l.at))}</span> ${e(l.text)}</p>`).join('')}</details>`;
