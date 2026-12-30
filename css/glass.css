@@ -6,8 +6,8 @@
       Đỏ / cam / xanh lá chỉ để báo trạng thái; chấm + thanh màu chỉ để phân biệt team.
    4. Khoảng cách: 8 · 16 · 24 · 32 · 48 (nửa bước 4 chỉ dùng bên trong viên nhỏ).
    5. Chữ: 4 kiểu (--c-tieu, --c-muc, --c-than, --c-nho) và 2 độ đậm 400 / 600, khai báo ở app.css.
-   6. Liquid Glass: CHỈ ở lớp nổi (thanh dưới, nút tròn, chip lọc, nút chọn kiểu xem, bảng trượt, hộp hỏi).
-      Nội dung (thẻ, danh sách, bảng) là nền đặc. Không đổ bóng; mép kính bằng viền sáng.
+   6. Liquid Glass: dày ở lớp nổi (thanh dưới, nút tròn, chip lọc, nút chọn kiểu xem, bảng trượt, hộp hỏi).
+      Thẻ và danh sách cũng là kính mờ (Thang chọn lại 30/12): khối "Kính mờ cho thẻ và danh sách" ở gần cuối file.
    =================================================================== */
 
 html.glass {
@@ -53,7 +53,7 @@ html.glass .sheet-dau { background: transparent; padding: 0 0 16px; }
 html.glass .sheet-keo { background: transparent; height: 24px; }
 html.glass .sheet-dau { top: 24px; }
 
-/* ---------- Nội dung: nền đặc, phẳng ---------- */
+/* ---------- Nội dung: bo góc, lề (nền kính ở khối gần cuối file) ---------- */
 html.glass :is(.the, .ds, .don, .o-so, .cal, .ls, .ap-bang, .bang, .bl-giua, .tom-tat, .hom-nay, .bao, .gc, .ghim-the, .owner-bao, .ap-thieu, .vk-goc) {
   background: var(--the); border: 0; box-shadow: none; border-radius: 16px;
 }
@@ -290,9 +290,70 @@ html.glass .ban-phim { gap: 16px 24px; } html.glass .ban-phim button { width: 72
 html.glass .ban-phim { grid-template-columns: repeat(3, 72px); }
 html.glass #toast { font-size: var(--c-nho); font-weight: 400; border-radius: 16px; padding: 8px 16px; width: max-content; }
 
+/* ---------- Kính mờ cho thẻ và danh sách (30/12, Thang chọn lại: "bản trước đẹp hơn") ----------
+   Nền là ánh sáng dịu cố định, thẻ là tấm kính trong có viền sáng và bóng mềm. Kính lồng trong kính không làm mờ lần nữa.
+   Cột tên dính của bảng giữ màu đặc --g-ban để chữ không đè lên nhau khi cuộn ngang. */
+html.glass {
+  --g-nen: rgba(255,255,255,.55); --g-long: rgba(255,255,255,.42); --g-vien: rgba(255,255,255,.78); --g-sang: rgba(255,255,255,.95);
+  --g-bong: 0 1px 2px rgba(30,35,45,.04), 0 8px 24px rgba(30,35,45,.07); --g-mo: blur(22px) saturate(170%); --g-mo-day: blur(34px) saturate(190%);
+  --k-day: rgba(255,255,255,.95); --k-bang: rgba(255,255,255,.78);
+  --mo: #4c5059; --chinh: #215a77; --gap: #b80012; --vua: #873c00; --phep: #a62a4b; /* chữ đậm hơn một chút để đạt ≥ 4,5:1 trên kính */
+  --g-ban: #eef2f5; background-color: #e9edf1;
+}
+html.glass body::before {
+  content: ""; position: fixed; inset: -10vh -10vw; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 12% 8%, rgba(44,110,143,.19), transparent 70%),
+    radial-gradient(55% 38% at 95% 30%, rgba(140,160,185,.30), transparent 70%),
+    radial-gradient(70% 45% at 30% 92%, rgba(44,110,143,.14), transparent 70%),
+    linear-gradient(180deg, #eef1f4 0%, #e7eaee 55%, #eceef1 100%);
+}
+@media (prefers-color-scheme: dark) {
+  html.glass {
+    --g-nen: rgba(255,255,255,.07); --g-long: rgba(255,255,255,.05); --g-vien: rgba(255,255,255,.14); --g-sang: rgba(255,255,255,.22);
+    --g-bong: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    --k-day: rgba(28,31,38,.95); --k-bang: rgba(40,43,50,.78);
+    --mo: #babec7; --gap: #ff918a; --chinh: #7cc4e4; --vua: #ffb340; --phep: #ff8fae;
+    --g-ban: #1b1f25; background-color: #0d0f13;
+  }
+  html.glass body::before {
+    background:
+      radial-gradient(60% 40% at 12% 6%, rgba(124,196,228,.13), transparent 70%),
+      radial-gradient(55% 38% at 95% 34%, rgba(110,120,150,.18), transparent 70%),
+      radial-gradient(70% 45% at 25% 95%, rgba(44,110,143,.22), transparent 70%),
+      linear-gradient(180deg, #0d0f13 0%, #111419 55%, #0b0d10 100%);
+  }
+}
+html.glass body { background: transparent; }
+html.glass :is(.the, .ds, .don, .o-so, .cal, .ls, .ap-bang, .bl-giua, .tom-tat, .hom-nay, .bao, .gc, .ghim-the, .owner-bao, .ap-thieu, .to-nhanh, .vk-goc),
+html.glass main .hang-nut > .nut-phu:not(.nho):not(.nut-xanh), html.glass .nut-phu.ca-dong, html.glass .nut-lon .nut-phu, html.glass .chon-tk .tim, html.glass .cm-form textarea {
+  background: var(--g-nen); border: .5px solid var(--g-vien); box-shadow: inset 0 1px 0 var(--g-sang), var(--g-bong);
+  -webkit-backdrop-filter: var(--g-mo); backdrop-filter: var(--g-mo);
+}
+html.glass .ap-bang .bang { background: none; }
+html.glass .hom-nay { background: linear-gradient(150deg, color-mix(in srgb, var(--chinh) 18%, transparent), var(--g-nen) 62%); }
+html.glass .bl.cua-toi .bl-giua { background: color-mix(in srgb, var(--chinh) 14%, var(--g-nen)); }
+html.glass :is(.the, .don, .hom-nay, .ds, .sheet, .hop) :is(.the, .ds, .don, .o-so, .cal, .ls, .ap-bang, .bl-giua, .tom-tat, .hom-nay, .bao, .gc, .ghim-the, .owner-bao, .ap-thieu, .to-nhanh, .vk-goc) {
+  background: var(--g-long); border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.glass .ap-bang .g .nm, html.glass .ap-bang .g tr.tdau .nm { background: var(--g-ban); }
+html.glass .la-nay { background: color-mix(in srgb, var(--chinh) 8%, var(--g-nen)); }
+html.glass .ap-bang .g td.c.t-lam { background-color: color-mix(in srgb, var(--tm, var(--chinh)) 18%, var(--g-long)); }
+html.glass .ap-bang .g td.c.t-phep { background-color: color-mix(in srgb, var(--phep) 12%, var(--g-nen)); }
+html.glass :is(.chip.chon, .ke-ngang .chip.chon, .ke-ngang .chip.chon:not(:has(i)), .co-ve .chip.chon) { background: color-mix(in srgb, var(--chinh) 10%, var(--k-day)); }
+@media (prefers-color-scheme: dark) { html.glass .phan-doan button.chon { background: rgba(255,255,255,.09); } }
+/* Lớp nổi: kính dày hơn, bóng mềm */
+html.glass :is(.thanh-duoi, .sheet, .hop) { -webkit-backdrop-filter: var(--g-mo-day); backdrop-filter: var(--g-mo-day); border-color: var(--g-vien); }
+html.glass .thanh-duoi { box-shadow: var(--k-mep), 0 18px 40px rgba(20,30,50,.16), 0 3px 10px rgba(20,30,50,.08); }
+html.glass :is(.sheet, .hop) { box-shadow: inset 0 1px 0 var(--g-sang), 0 -10px 40px rgba(20,30,50,.18); }
+html.glass :is(.sheet, .hop)::backdrop { background: rgba(20,28,40,.26); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+@media (display-mode: standalone) { html.glass body::after { background: color-mix(in srgb, var(--g-ban) 92%, transparent); } }
+
 /* ---------- Trợ năng ---------- */
 @media (prefers-reduced-transparency: reduce) {
   html.glass * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html.glass body::before { background: var(--nen); }
+  html.glass { --g-nen: var(--the); --g-long: var(--xam-nhat); --g-ban: var(--the); --k-day: var(--the); --k-bang: var(--the); }
   html.glass :is(.thanh-duoi, .nut-tron, .chip, .thang-bar button, .nut-thang, .phan-doan, .sheet, .hop, .goi-y) { background: var(--the); }
   html.glass .thanh-duoi::after { display: none; }
 }
