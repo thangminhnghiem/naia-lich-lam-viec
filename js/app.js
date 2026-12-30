@@ -1,5 +1,6 @@
 import { store, init, put, del, setCfg, setOwners, loadNames, pinLogin, setPinHash, setMonth, getMonth, watchMonth, signIn, signOut, setupFirst, notify, syncAccess, setDemoAs, resetDemo, setErrorHandler, lower } from './store.js';
 import { HOLIDAYS as HOL } from './holidays.js';
+import { MUI, ICON_PHAI, ICON_TRAI, ICON_THEM, ICON_DUNG, ICON_XOALUI } from './icon.js';
 import { setupViec, vViec, viecClick, viecSubmit, showViecTab, soViec } from './viec.js';
 
 /* ======================= tiện ích ======================= */
@@ -40,6 +41,8 @@ const parseShift = s => parseShifts(s)[0] || null;
 const shortT = t => { const [h, m] = t.split(':'); return m === '00' ? String(+h) : `${+h}:${m}`; };
 const shiftShort = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `${shortT(p.a)}–${shortT(p.b)}`).join(', ');
 const shiftLong = s => s === OFF ? 'Nghỉ tuần' : parseShifts(s).map(p => `${p.a} – ${p.b}`).join(' và ');
+// Ca gãy: mỗi khoảng giờ một dòng (dùng ở danh sách và thẻ Hôm nay)
+const shiftRows = s => parseShifts(s).map(p => `<span class="kg">${p.a} – ${p.b}</span>`).join('');
 const isSplit = s => parseShifts(s).length > 1;
 // Ô nhỏ (lịch tháng): mỗi khoảng giờ một dòng, luôn đủ chữ (ô rộng theo giờ dài nhất, người dùng không muốn tách 2 dòng).
 const shiftCell = s => s === OFF ? 'Nghỉ' : parseShifts(s).map(p => `<span class="kg">${shortT(p.a)}-${shortT(p.b)}</span>`).join('');
@@ -50,7 +53,7 @@ const initials = n => { const w = String(n || '?').trim().split(/\s+/); return (
 const avt = p => `<span class="avt" style="--h:${hueOf(p ? p.id : '')}">${esc(initials(p ? p.name : '?'))}</span>`;
 
 /* ======================= trạng thái giao diện ======================= */
-const UI = { month: ymOf(todayS), day: todayS, team: '', brush: '', lvTab: 'cho', lichMode: 'ngay', cell: null };
+const UI = { mo: new Set(), month: ymOf(todayS), day: todayS, team: '', brush: '', lvTab: 'cho', lichMode: 'ngay', cell: null };
 const D = () => store.data;
 let readIds = new Set();
 try { readIds = new Set(JSON.parse(localStorage.getItem('naia-read') || '[]')); } catch (e) {}
@@ -177,6 +180,9 @@ function render() {
   if (v === 'thongbao') markAllRead();
 }
 
+// Nhớ phần "Xem đủ 7 ngày" / "Tô nhanh" đang mở để khi dữ liệu cập nhật (vẽ lại màn) không tự đóng
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.nho; if (k) UI.mo[e.target.open ? 'add' : 'delete'](k); }, true);
+
 function gate(st) {
   const logo = `<img src="icons/icon-192.png" alt="">`;
   if (st === 'pick') return pickScreen();
@@ -194,7 +200,7 @@ function gate(st) {
   return '';
 }
 
-const caPill = (code, lv) => lv ? `<span class="ca t-phep ${isWork(code) ? 't-clash' : ''}">${esc(lv.type === 'Nghỉ phép năm' ? 'Nghỉ phép' : lv.type)}</span>` : code ? `<span class="ca t-${tone(code)}">${esc(shiftLong(code))}</span>${coverOf(code) && teamOf(coverOf(code)) ? `<span class="lt-nhan">Làm thay ${esc(teamOf(coverOf(code)).name)}</span>` : ''}` : `<span class="ca t-none">Chưa xếp</span>`;
+const caPill = (code, lv) => lv ? `<span class="ca t-phep ${isWork(code) ? 't-clash' : ''}">${esc(lv.type === 'Nghỉ phép năm' ? 'Nghỉ phép' : lv.type)}</span>` : code ? `<span class="ca t-${tone(code)} ${isSplit(code) ? 'gay' : ''}">${isSplit(code) ? shiftRows(code) : esc(shiftLong(code))}</span>${coverOf(code) && teamOf(coverOf(code)) ? `<span class="lt-nhan">Làm thay ${esc(teamOf(coverOf(code)).name)}</span>` : ''}` : `<span class="ca t-none">Chưa xếp</span>`;
 const ngayO = ds => { const w = wdS(ds); return `<span class="ngay-o ${HOL[ds] ? 'le' : w === 0 ? 'cn' : ''}"><span>${WD[w]}</span><b>${Number(ds.slice(8))}</b></span>`; };
 
 /* ======================= Chọn tài khoản ======================= */
@@ -204,7 +210,7 @@ function pickScreen(ds, ts) {
 <input id="timTen" class="o tim" type="search" placeholder="Tìm tên…" autocomplete="off" aria-label="Tìm tên">`;
   for (const t of [...tms, { id: '__none', name: 'Khác' }]) {
     const ppl = list.filter(p => t.id === '__none' ? !tOf(p.teamId) : p.teamId === t.id).sort((a, b) => !!a.ctv - !!b.ctv || (a.order || 0) - (b.order || 0)); if (!ppl.length) continue;
-    h += `<div class="nhom-tk"><div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ppl.map(p => `<button class="dong" data-acc="${esc(p.id)}" data-ten="${esc(fold(p.name))}">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : p.ctv ? '<span class="nhan xam">Cộng tác viên</span>' : ''}</div><span class="mui">›</span></button>`).join('')}</div></div>`;
+    h += `<div class="nhom-tk"><div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ppl.map(p => `<button class="dong" data-acc="${esc(p.id)}" data-ten="${esc(fold(p.name))}">${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${esc(p.position || '')}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : p.ctv ? '<span class="nhan xam">Cộng tác viên</span>' : ''}</div>${MUI}</button>`).join('')}</div></div>`;
   }
   return h + `<p class="trong" id="khongThay" hidden>Không thấy tên. Nhờ Admin thêm bạn vào Nhân sự.</p></div>`;
 }
@@ -223,7 +229,7 @@ function sheetPin(id) {
   const p = pickPerson(id); if (!p) return;
   PIN = { id, buf: '' };
   openSheet(p.name, `<div class="pin">${avt(p)}<p class="pin-tieu">Nhập mã PIN 4 số</p><div class="pin-cham" id="pinCham">${'<i></i>'.repeat(4)}</div><p class="pin-loi" id="pinLoi"></p>
-<div class="ban-phim">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-so="${n}">${n}</button>`).join('')}<span></span><button type="button" data-so="0">0</button><button type="button" data-so="x" aria-label="Xoá">⌫</button></div>
+<div class="ban-phim">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-so="${n}">${n}</button>`).join('')}<span></span><button type="button" data-so="0">0</button><button type="button" data-so="x" aria-label="Xoá">${ICON_XOALUI}</button></div>
 <p class="ghi" style="text-align:center">Quên mã? Nhờ Admin đặt lại.</p></div>`);
 }
 function updPin(err) {
@@ -258,7 +264,7 @@ function installHint() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   try { if (standalone || localStorage.getItem('naia-da-huong-dan')) return; localStorage.setItem('naia-da-huong-dan', '1'); } catch (e) { return; }
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  openSheet('Cài app lên điện thoại', `<p style="font-size:17px;line-height:1.5;margin:0 0 12px">Thêm app vào màn hình chính để lần sau bấm vào là mở ngay, giống app thật.</p>
+  openSheet('Cài app lên điện thoại', `<p style="font-size:var(--c-than);line-height:1.5;margin:0 0 16px">Thêm app vào màn hình chính để lần sau bấm vào là mở ngay, giống app thật.</p>
 <ol class="buoc">${ios ? '<li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở dưới màn hình Safari.</li><li>Chọn <b>Thêm vào MH chính</b>.</li><li>Bấm <b>Thêm</b>.</li>' : '<li>Bấm dấu <b>⋮</b> ở góc trên Chrome.</li><li>Chọn <b>Thêm vào màn hình chính</b> (hoặc <b>Cài đặt ứng dụng</b>).</li><li>Bấm <b>Thêm</b>.</li>'}</ol>
 <button class="nut-chinh ca-dong" data-a="closeSheet">Đã hiểu</button>`);
 }
@@ -272,46 +278,46 @@ function vToi() {
   const me = staffById(store.meId);
   // 1. Hôm nay (quan trọng nhất, luôn ở trên cùng)
   const chuaDoc = postsSorted().filter(mustAck);
-  if (chuaDoc.length) h += `<a class="owner-bao" href="#tin"><span class="avt avt-owner" aria-hidden="true">H</span><div class="giua"><small>Thông báo từ Hương${chuaDoc.length > 1 ? ` · ${chuaDoc.length} bài chưa đọc` : ''}</small><b>${richText(chuaDoc[0].text)}</b><span>Bấm để đọc và xác nhận “Đã đọc”</span></div><span class="mui">›</span></a>`;
+  if (chuaDoc.length) h += `<a class="owner-bao" href="#tin"><span class="avt avt-owner" aria-hidden="true">H</span><div class="giua"><b>Hương gửi thông báo${chuaDoc.length > 1 ? ` (${chuaDoc.length} bài chưa đọc)` : ''}</b><span>${richText(chuaDoc[0].text)}</span></div>${MUI}</a>`;
   if (me) {
     const c = codeOn(me.id, todayS), lv = lm[me.id] && lm[me.id][todayS], t = teamOf(me.teamId);
-    const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${esc(shiftLong(c))}</div>${teamOf(coverOf(c)) ? `<span class="le lt">Làm thay ${esc(teamOf(coverOf(c)).name)}</span>` : ''}` : c === OFF ? `<div class="gio chu">Hôm nay nghỉ</div>` : `<div class="gio chu">Chưa có ca</div>`;
+    const big = lv ? `<div class="gio chu">${esc(lv.type)}</div>` : isWork(c) ? `<div class="gio">${shiftRows(c)}</div>${teamOf(coverOf(c)) ? `<span class="le lt">Làm thay ${esc(teamOf(coverOf(c)).name)}</span>` : ''}` : c === OFF ? `<div class="gio chu">Hôm nay nghỉ</div>` : `<div class="gio chu">Chưa có ca</div>`;
     h += `<div class="hom-nay" style="margin-top:4px"><div class="nhan">Ca hôm nay của ${esc(me.name)}</div>${big}${(n => n && n.left <= 180 ? `<span class="sap-ca">Vào ca sau ${n.left >= 60 ? Math.floor(n.left / 60) + ' giờ ' : ''}${n.left % 60 ? (n.left % 60) + ' phút' : ''}</span>` : '')(nextStart(me.id))}${HOL[todayS] ? `<span class="le">${esc(HOL[todayS])}</span>` : ''}</div>`;
-    const nt = notesFor(todayS, me.teamId); if (nt.length) h += `<div class="gc-ds" style="margin-top:10px">${nt.map(noteItem).join('')}</div>`;
+    const nt = notesFor(todayS, me.teamId); if (nt.length) h += `<div class="gc-ds" style="margin-top:8px">${nt.map(noteItem).join('')}</div>`;
     // 2. Hai việc hay làm nhất: nút to, có hình
-    h += `<div class="nut-lon"><button data-a="xinnghi">${ICON_NGHI}<span>Xin nghỉ</span></button><button data-a="xindoi">${ICON_DOI}<span>Xin đổi ca</span></button></div>`;
+    h += `<div class="nut-lon"><button class="nut-chinh" data-a="xinnghi">${ICON_NGHI}<span>Xin nghỉ</span></button><button class="nut-phu" data-a="xindoi">${ICON_DOI}<span>Xin đổi ca</span></button></div>`;
   }
   // 3. Việc Admin cần xử lý
   if (store.isMgr) {
     const pl = D().leaves.filter(l => l.status === 'cho').length, ps = D().swaps.filter(w => w.status === 'cho').length;
     const sT = shortTeams(todayS, lm), sM = shortTeams(addD(todayS, 1), lm);
     const items = [];
-    if (pl) items.push(`<a class="dong" href="#nghi"><div class="giua"><b>${pl} đơn xin nghỉ chờ duyệt</b><span>Bấm để xem và duyệt</span></div><span class="mui">›</span></a>`);
-    if (ps) items.push(`<a class="dong" href="#doica"><div class="giua"><b>${ps} đơn đổi ca chờ duyệt</b><span>Bấm để xem và duyệt</span></div><span class="mui">›</span></a>`);
-    if (sT.length) items.push(`<button class="dong" data-goday="${todayS}"><div class="giua"><b class="do">Hôm nay thiếu người</b><span>${esc(sT.map(t => t.name).join(', '))}</span></div><span class="mui">›</span></button>`);
-    if (sM.length) items.push(`<button class="dong" data-goday="${addD(todayS, 1)}"><div class="giua"><b class="do">Ngày mai thiếu người</b><span>${esc(sM.map(t => t.name).join(', '))}</span></div><span class="mui">›</span></button>`);
-    if (items.length) h += `<div class="dau-nhom" style="margin-top:${h ? 18 : 8}px"><h2>Admin cần xử lý</h2></div><div class="ds">${items.join('')}</div>`;
+    if (pl) items.push(`<a class="dong" href="#nghi"><div class="giua"><b>${pl} đơn xin nghỉ chờ duyệt</b></div>${MUI}</a>`);
+    if (ps) items.push(`<a class="dong" href="#doica"><div class="giua"><b>${ps} đơn đổi ca chờ duyệt</b></div>${MUI}</a>`);
+    if (sT.length) items.push(`<button class="dong" data-goday="${todayS}"><div class="giua"><b class="do">Hôm nay thiếu người</b><span>${esc(sT.map(t => t.name).join(', '))}</span></div>${MUI}</button>`);
+    if (sM.length) items.push(`<button class="dong" data-goday="${addD(todayS, 1)}"><div class="giua"><b class="do">Ngày mai thiếu người</b><span>${esc(sM.map(t => t.name).join(', '))}</span></div>${MUI}</button>`);
+    if (items.length) h += `<div class="dau-nhom"><h2>Admin cần xử lý</h2></div><div class="ds">${items.join('')}</div>`;
   }
   // 4. Thông báo đã ghim
   const pins = postsSorted().filter(x => x.pinned && !mustAck(x)).slice(0, 2);
   if (pins.length) h += `<div class="dau-nhom"><h2>Thông báo</h2><a class="xem" href="#tin">Xem tất cả</a></div>${pins.map(x => `<a class="ghim-the" href="#tin">${ICON_PIN}<div class="giua"><b>${richText(x.text)}</b><span>${esc(postBy(x))} · ${esc(ago(x.createdAt))}</span></div></a>`).join('')}`;
   if (!me) return h + (store.isMgr ? `<p class="trong">Tài khoản Admin chưa gắn với nhân viên nào nên không có lịch riêng. Xem lịch cả team ở mục Lịch.</p>` : '');
   // 5. Tuần tới
-  let rows = '';
+  const rows = [];
   for (let k = 1; k <= 7; k++) {
     const ds = addD(todayS, k), cc = codeOn(me.id, ds), l2 = lm[me.id] && lm[me.id][ds];
     const gn = notesFor(ds, me.teamId).map(n => n.text).join(' · ');
-    rows += `<div class="dong">${ngayO(ds)}<div class="giua"><b>${k === 1 ? 'Ngày mai' : WDL[wdS(ds)]}</b>${HOL[ds] ? `<span class="do">${esc(HOL[ds])}</span>` : ''}${gn ? `<span class="gc-nho">${ICON_GC}${esc(gn)}</span>` : ''}</div><div class="phai">${caPill(cc, l2)}</div></div>`;
+    rows.push(`<div class="dong">${ngayO(ds)}<div class="giua"><b>${k === 1 ? 'Ngày mai' : WDL[wdS(ds)]}</b>${HOL[ds] ? `<span class="do">${esc(HOL[ds])}</span>` : ''}${gn ? `<span class="gc-nho">${ICON_GC}${esc(gn)}</span>` : ''}</div><div class="phai">${caPill(cc, l2)}</div></div>`);
   }
-  h += `<div class="dau-nhom"><h2>7 ngày tới</h2></div><div class="ds">${rows}</div>`;
+  h += `<div class="dau-nhom"><h2>Sắp tới</h2></div><div class="ds">${rows.slice(0, 3).join('')}<details class="mo-them" data-nho="tuan" ${UI.mo.has('tuan') ? 'open' : ''}><summary>Xem đủ 7 ngày${ICON_PHAI}</summary>${rows.slice(3).join('')}</details></div>`;
   if (!store.isMgr) h += donCuaToi(me.id);
   // 6. Cả tháng: một dòng tóm tắt + lịch
   const ym = UI.month, n = dim(ym), r = (D().sched[ym] || {})[me.id] || {};
   let work = 0, off = 0; for (let d = 1; d <= n; d++) { if (isWork(r[d])) work++; if (r[d] === OFF) off++; }
   const yr = ym.slice(0, 4), rem = remain(me.id, yr);
-  h += `<div class="dau-nhom"><h2>${ymLabel(ym)}</h2><span><button class="nut-phu nho" data-a="prev" aria-label="Tháng trước">‹</button> <button class="nut-phu nho" data-a="next" aria-label="Tháng sau">›</button></span></div>`;
+  h += `<div class="dau-nhom"><h2>${ymLabel(ym)}</h2><span><button class="nut-thang" data-a="prev" aria-label="Tháng trước">${ICON_TRAI}</button> <button class="nut-thang" data-a="next" aria-label="Tháng sau">${ICON_PHAI}</button></span></div>`;
   h += `<div class="tom-tat"><span><b>${work}</b> ngày làm</span><span><b>${off}</b> ngày nghỉ</span><span class="${rem < 0 ? 'do' : ''}"><b>${rem}</b> ngày phép còn</span></div>`;
-  h += `<div style="margin-top:10px">${calFor(me.id)}</div>`;
+  h += `${calFor(me.id)}`;
   if (store.isMgr) h += `<div class="hang-nut"><button class="nut-phu" data-a="copyme">Gửi lịch của tôi qua Zalo</button></div>`;
   return h;
 }
@@ -322,7 +328,7 @@ function donCuaToi(sid) {
   const W = D().swaps.filter(w => (w.a === sid || w.b === sid) && (w.status === 'cho' || (w.db || w.da) >= since)).map(w => ({ k: 'doica', id: w.id, st: w.status, at: w.createdAt, t: `Đổi ca ${fmtDs(w.da)}${w.db !== w.da ? ' và ' + fmtDs(w.db) : ''}`, sub: `Với ${nameOf(w.a === sid ? w.b : w.a)}`, note: w.note }));
   const list = [...L, ...W].sort((a, b) => (a.st === 'cho' ? 0 : 1) - (b.st === 'cho' ? 0 : 1) || String(b.at).localeCompare(String(a.at))).slice(0, 6);
   if (!list.length) return '';
-  return `<div class="dau-nhom"><h2>Đơn của tôi</h2></div><div class="ds">${list.map(x => `<a class="dong" href="#${x.k}"><div class="giua"><b>${esc(x.t)}</b><span>${esc(x.st === 'tuchoi' && x.note ? 'Lý do: ' + x.note : x.sub)}</span></div><span class="nhan n-${esc(x.st)}">${esc(ST[x.st] || x.st)}</span><span class="mui">›</span></a>`).join('')}</div>`;
+  return `<div class="dau-nhom"><h2>Đơn của tôi</h2></div><div class="ds">${list.map(x => `<a class="dong" href="#${x.k}"><div class="giua"><b>${esc(x.t)}</b><span>${esc(x.st === 'tuchoi' && x.note ? 'Lý do: ' + x.note : x.sub)}</span></div><span class="nhan n-${esc(x.st)}">${esc(ST[x.st] || x.st)}</span>${MUI}</a>`).join('')}</div>`;
 }
 function calFor(sid) {
   const ym = UI.month, n = dim(ym), r = (D().sched[ym] || {})[sid] || {}, lm = leaveMap()[sid] || {};
@@ -350,14 +356,14 @@ function vLich() {
 function vNgay() {
   if (ymOf(UI.day) !== UI.month) UI.day = UI.month === ymOf(todayS) ? todayS : `${UI.month}-01`;
   const ym = UI.month, n = dim(ym), lm = leaveMap(), ds = UI.day;
-  let h = `<div class="thang-bar"><b>${ymLabel(ym)}</b>${ds !== todayS ? '<button class="nay" data-a="now">Hôm nay</button>' : ''}<button data-a="prev" aria-label="Tháng trước">‹</button><button data-a="next" aria-label="Tháng sau">›</button></div>`;
+  let h = `<div class="thang-bar"><b>${ymLabel(ym)}</b>${ds !== todayS ? '<button class="nay" data-a="now">Hôm nay</button>' : ''}<button data-a="prev" aria-label="Tháng trước">${ICON_TRAI}</button><button data-a="next" aria-label="Tháng sau">${ICON_PHAI}</button></div>`;
   h += `<div class="dai-ngay">`;
   for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`; const sh = shortTeams(s, lm).filter(t => !UI.team || t.id === UI.team).length; h += `<button class="${s === ds ? 'chon' : ''} ${s === todayS ? 'nay' : ''} ${HOL[s] ? 'le' : ''} ${sh ? 'thieu' : ''} ${notesFor(s, UI.team).length ? 'co-gc' : ''}" data-day="${s}" aria-label="${esc(dayLong(s))}"><span>${s === todayS ? 'Nay' : HOL[s] ? 'Lễ' : WD[wdS(s)]}</span><b>${d}</b></button>`; }
   h += `</div>`;
-  h += `<div class="dau-nhom" style="margin-top:12px"><h2>${esc(dayLong(ds))}${ds === todayS ? ' <span class="la-nay">Hôm nay</span>' : ''}</h2></div>`;
+  h += `<div class="dau-nhom" style="margin-top:16px"><h2>${esc(dayLong(ds))}${ds === todayS ? ' <span class="la-nay">Hôm nay</span>' : ''}</h2></div>`;
   if (HOL[ds]) h += `<p class="bao do"><b>${esc(HOL[ds])}</b> · ngày lễ</p>`;
   const nt = notesFor(ds, UI.team);
-  if (nt.length || store.isMgr) h += `<div class="gc-ds">${nt.map(noteItem).join('')}${store.isMgr ? `<button class="them-gc" data-addnote="${ds}">+ Ghi chú cho ngày này</button>` : ''}</div>`;
+  if (nt.length || store.isMgr) h += `<div class="gc-ds">${nt.map(noteItem).join('')}${store.isMgr ? `<button class="them-gc" data-addnote="${ds}">${ICON_THEM}Ghi chú cho ngày này</button>` : ''}</div>`;
   const all = activeStaff(), guestOf = (p, tid) => p.teamId !== tid && coverOf(codeOn(p.id, ds)) === tid && isWork(codeOn(p.id, ds));
   const staff = all.filter(p => !UI.team || p.teamId === UI.team || guestOf(p, UI.team));
   if (!staff.length) return h + `<p class="trong">Chưa có nhân sự${UI.team ? ' trong team này' : ''}.</p>`;
@@ -371,21 +377,21 @@ function vNgay() {
     for (const p of [...ppl].sort((a, b) => key(a).localeCompare(key(b)))) {
       const c = codeOn(p.id, ds), lv = lm[p.id] && lm[p.id][ds];
       const tag = store.isMgr ? 'button' : 'div';
-      h += `<${tag} class="dong" ${store.isMgr ? `data-edit-cell="${esc(p.id)}|${ds}"` : ''}>${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${p.teamId !== t.id && t.id !== '__none' ? `Từ ${esc((teamOf(p.teamId) || {}).name || '?')} sang làm thay` : esc(p.position || '')}</span></div><div class="phai">${caPill(c, lv)}</div>${store.isMgr ? '<span class="mui">›</span>' : ''}</${tag}>`;
+      h += `<${tag} class="dong" ${store.isMgr ? `data-edit-cell="${esc(p.id)}|${ds}"` : ''}>${avt(p)}<div class="giua"><b>${esc(p.name)}</b><span>${p.teamId !== t.id && t.id !== '__none' ? `Từ ${esc((teamOf(p.teamId) || {}).name || '?')} sang làm thay` : esc(p.position || '')}</span></div><div class="phai">${caPill(c, lv)}</div>${store.isMgr ? MUI : ''}</${tag}>`;
     }
     h += `</div>`;
   }
-  if (store.isMgr) h += `<p class="ghi" style="margin:6px 2px">Bấm vào một người để nhập giờ ca. Muốn xếp nhanh nhiều ngày, chọn "Cả tháng" ở trên.</p>`;
+  if (store.isMgr) h += `<p class="ghi" style="margin:8px 0">Bấm vào một người để nhập giờ ca. Muốn xếp nhanh nhiều ngày, chọn "Cả tháng" ở trên.</p>`;
   return h;
 }
 function vThang() {
   const ym = UI.month, n = dim(ym), lm = leaveMap(), cells = D().sched[ym] || {};
   const all = activeStaff(), covers = (p, tid) => p.teamId !== tid && Object.values(cells[p.id] || {}).some(c => coverOf(c) === tid);
   const staff = all.filter(p => !UI.team || p.teamId === UI.team || covers(p, UI.team));
-  let h = `<div class="thang-bar"><b>${ymLabel(ym)}</b>${ym !== ymOf(todayS) ? '<button class="nay" data-a="now">Tháng này</button>' : ''}<button data-a="prev" aria-label="Tháng trước">‹</button><button data-a="next" aria-label="Tháng sau">›</button></div>`;
+  let h = `<div class="thang-bar"><b>${ymLabel(ym)}</b>${ym !== ymOf(todayS) ? '<button class="nay" data-a="now">Tháng này</button>' : ''}<button data-a="prev" aria-label="Tháng trước">${ICON_TRAI}</button><button data-a="next" aria-label="Tháng sau">${ICON_PHAI}</button></div>`;
   if (store.isMgr) {
     const pre = D().cfg.presets || [];
-    h += `<p class="ghi" style="margin:4px 2px 6px">Bấm vào ô để nhập giờ. Muốn tô nhanh: chọn một mẫu giờ rồi bấm vào các ô.</p><div class="co-ve"><button class="chip ${UI.brush === '' ? 'chon' : ''}" data-brush="">Tắt tô</button>${pre.map(s => `<button class="chip t-${tone(s)} ${UI.brush === s ? 'chon' : ''}" data-brush="${esc(s)}">${esc(shiftShort(s))}</button>`).join('')}<button class="chip t-off ${UI.brush === OFF ? 'chon' : ''}" data-brush="${OFF}">Nghỉ</button></div>`;
+    h += `<details class="mo-them to-nhanh" data-nho="to" ${UI.brush || UI.mo.has('to') ? 'open' : ''}><summary>${UI.brush ? `Đang tô: ${esc(shiftShort(UI.brush))}` : 'Tô nhanh nhiều ô'}${ICON_PHAI}</summary><p class="ghi">Chọn một mẫu giờ rồi bấm vào các ô trong bảng.</p><div class="co-ve"><button class="chip ${UI.brush === '' ? 'chon' : ''}" data-brush="">Tắt tô</button>${pre.map(s => `<button class="chip t-${tone(s)} ${UI.brush === s ? 'chon' : ''}" data-brush="${esc(s)}">${esc(shiftShort(s))}</button>`).join('')}<button class="chip t-off ${UI.brush === OFF ? 'chon' : ''}" data-brush="${OFF}">Nghỉ</button></div></details>`;
   }
   if (!staff.length) return h + `<p class="trong">Chưa có nhân sự.</p>`;
   let head = `<thead><tr><th class="nm">Nhân viên</th>`;
@@ -422,9 +428,9 @@ function vThang() {
   h += `<div class="chu-thich"><span><i class="t-lam"></i>Đi làm</span><span><i class="t-off"></i>Nghỉ tuần</span><span><i class="t-phep"></i>Nghỉ phép</span><span><i class="t-clash"></i>Trùng ca + nghỉ</span>${Object.values(cells).some(r => Object.values(r).some(coverOf)) ? '<span><i class="t-lam lt"></i>Làm thay team khác</span>' : ''}</div>`;
   const hols = Object.entries(HOL).filter(([k]) => k.startsWith(ym));
   const mn = D().notes.filter(n => n.date.startsWith(ym) && (!n.teamId || !UI.team || n.teamId === UI.team)).sort((a, b) => a.date.localeCompare(b.date));
-  if (mn.length) h += `<div class="dau-nhom" style="margin-top:4px"><h2>Ghi chú tháng</h2></div><div class="ds">${mn.map(n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div'; return `<${tag} class="dong" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ngayO(n.date)}<div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${t ? esc(t.name) : 'Tất cả'}</span></div></${tag}>`; }).join('')}</div>`;
-  if (hols.length) h += `<p class="ghi" style="margin:0 2px 8px"><b>Ngày lễ:</b> ${hols.map(([k, v]) => `${Number(k.slice(8))}/${Number(k.slice(5, 7))} ${esc(v)}`).join(' · ')}</p>`;
-  if (store.isMgr) h += `<div class="hang-nut"><button class="nut-phu" data-a="repeat">Lặp tuần cuối tháng trước</button><button class="nut-phu" data-a="announce">Báo mọi người: lịch đã xong</button><button class="nut-phu" data-addnote="">+ Ghi chú ngày</button><button class="nut-phu" data-a="copyall">Gửi lịch qua Zalo</button></div>`;
+  if (mn.length) h += `<div class="dau-nhom"><h2>Ghi chú tháng</h2></div><div class="ds">${mn.map(n => { const t = teamOf(n.teamId), tag = store.isMgr ? 'button' : 'div'; return `<${tag} class="dong" ${store.isMgr ? `data-note="${esc(n.id)}"` : ''}>${ngayO(n.date)}<div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${t ? esc(t.name) : 'Tất cả'}</span></div></${tag}>`; }).join('')}</div>`;
+  if (hols.length) h += `<p class="ghi" style="margin:0 0 8px"><b>Ngày lễ:</b> ${hols.map(([k, v]) => `${Number(k.slice(8))}/${Number(k.slice(5, 7))} ${esc(v)}`).join(' · ')}</p>`;
+  if (store.isMgr) h += `<div class="hang-nut"><button class="nut-phu" data-a="repeat">Lặp tuần cuối tháng trước</button><button class="nut-phu" data-a="announce">Báo mọi người: lịch đã xong</button><button class="nut-phu" data-addnote="">${ICON_THEM}Ghi chú ngày</button><button class="nut-phu" data-a="copyall">Gửi lịch qua Zalo</button></div>`;
   return h;
 }
 
@@ -436,7 +442,7 @@ function donTabs(v) {
 function vNghi() {
   const all = visibleLeaves();
   const c = k => all.filter(l => l.status === k).length;
-  let h = donTabs('nghi') + `<button class="nut-chinh ca-dong" data-a="xinnghi" style="margin:4px 0 14px">+ Xin nghỉ</button>`;
+  let h = donTabs('nghi') + `<button class="${store.isMgr ? 'nut-phu' : 'nut-chinh'} ca-dong" data-a="xinnghi" style="margin:4px 0 16px">${ICON_THEM}Xin nghỉ</button>`;
   h += `<div class="phan-doan">${Object.entries(ST).map(([k, t]) => `<button class="${UI.lvTab === k ? 'chon' : ''}" data-lvtab="${k}">${t}${c(k) ? ` (${c(k)})` : ''}</button>`).join('')}</div>`;
   const list = all.filter(l => l.status === UI.lvTab).sort((a, b) => UI.lvTab === 'cho' ? a.from.localeCompare(b.from) : b.from.localeCompare(a.from));
   if (!list.length) return h + `<p class="trong">Không có đơn nào ở mục này.</p>`;
@@ -449,7 +455,7 @@ function vNghi() {
     let bal = '';
     if (l.type === 'Nghỉ phép năm' && l.status === 'cho') { const yr = l.from.slice(0, 4), q0 = quota(p), u = usedAnnual(l.staffId, yr, l.id), inYr = days.filter(d => d.startsWith(yr)).length; bal = `<div class="dong-phu ${q0 - u - inYr < 0 ? 'do' : ''}">Phép năm ${yr}: còn ${q0 - u} ngày, nếu duyệt còn ${q0 - u - inYr}</div>`; }
     h += `<div class="don"><div class="tren">${avt(p)}<div class="giua"><b>${esc(nameOf(l.staffId))}</b><span>${esc(t ? t.name : '')} · ${esc(l.type)}</span></div><span class="nhan n-${esc(l.status)}">${esc(ST[l.status] || l.status)}</span></div>
-<div class="khoang">${esc(fmtDs(l.from))}${l.to !== l.from ? ' – ' + esc(fmtDs(l.to)) : ''} <span class="mo" style="font-size:15px;font-weight:500">· ${days.length} ngày</span></div>
+<div class="khoang">${esc(fmtDs(l.from))}${l.to !== l.from ? ' – ' + esc(fmtDs(l.to)) : ''} <span class="mo" style="font-size:var(--c-than);font-weight:400">· ${days.length} ngày</span></div>
 ${l.reason ? `<div class="dong-phu">“${esc(l.reason)}”</div>` : ''}${bal}
 ${store.isMgr && low.length ? `<div class="dong-phu do">Nếu duyệt, ${esc(t.name)} thiếu người: ${esc(low.join(', '))}</div>` : ''}
 ${store.isMgr && l.status === 'cho' && clash ? `<div class="dong-phu do">Đang có ${clash} ca đã xếp trong những ngày này</div>` : ''}
@@ -463,17 +469,17 @@ ${l.note ? `<div class="dong-phu ${l.status === 'tuchoi' ? 'do' : ''}">${l.statu
 /* ======================= Đổi ca ======================= */
 function swapLines(w) {
   const nm = (s, d) => { if (!D().sched[ymOf(d)]) return '?'; const k = codeOn(s, d); return k ? shiftLong(k) : 'trống'; };
-  const r = [`${fmtDs(w.da)}: ${nameOf(w.a)} (${nm(w.a, w.da)}) ⇄ ${nameOf(w.b)} (${nm(w.b, w.da)})`];
-  if (w.db !== w.da) r.push(`${fmtDs(w.db)}: ${nameOf(w.a)} (${nm(w.a, w.db)}) ⇄ ${nameOf(w.b)} (${nm(w.b, w.db)})`);
+  const r = [`${fmtDs(w.da)}: ${nameOf(w.a)} (${nm(w.a, w.da)}) và ${nameOf(w.b)} (${nm(w.b, w.da)})`];
+  if (w.db !== w.da) r.push(`${fmtDs(w.db)}: ${nameOf(w.a)} (${nm(w.a, w.db)}) và ${nameOf(w.b)} (${nm(w.b, w.db)})`);
   return r;
 }
-const khacTeam = w => { const a = staffById(w.a), b = staffById(w.b); return a && b && a.teamId !== b.teamId ? `Khác team: ${a.name} (${teamOf(a.teamId) ? teamOf(a.teamId).name : '?'}) ⇄ ${b.name} (${teamOf(b.teamId) ? teamOf(b.teamId).name : '?'})` : ''; };
+const khacTeam = w => { const a = staffById(w.a), b = staffById(w.b); return a && b && a.teamId !== b.teamId ? `Khác team: ${a.name} (${teamOf(a.teamId) ? teamOf(a.teamId).name : '?'}) và ${b.name} (${teamOf(b.teamId) ? teamOf(b.teamId).name : '?'})` : ''; };
 function vDoiCa() {
-  let h = donTabs('doica') + `<button class="nut-chinh ca-dong" data-a="xindoi" style="margin:4px 0 6px">+ Xin đổi ca</button><p class="ghi" style="margin:0 2px 14px">Đổi cùng một ngày: hai người đổi ca cho nhau. Khác ngày: đổi lịch của cả hai ngày. Admin xác nhận thì lịch tự cập nhật.</p>`;
+  let h = donTabs('doica') + `<button class="${store.isMgr ? 'nut-phu' : 'nut-chinh'} ca-dong" data-a="xindoi" style="margin:4px 0 8px">${ICON_THEM}Xin đổi ca</button><p class="ghi" style="margin:0 0 16px">Đổi cùng một ngày: hai người đổi ca cho nhau. Khác ngày: đổi lịch của cả hai ngày. Admin xác nhận thì lịch tự cập nhật.</p>`;
   const list = visibleSwaps().sort((a, b) => (a.status === 'cho' ? 0 : 1) - (b.status === 'cho' ? 0 : 1) || String(b.createdAt).localeCompare(String(a.createdAt)));
   if (!list.length) return h + `<p class="trong">Chưa có yêu cầu đổi ca nào.</p>`;
   for (const w of list.slice(0, 40)) {
-    h += `<div class="don"><div class="tren">${avt(staffById(w.a))}<div class="giua"><b>${esc(nameOf(w.a))} ⇄ ${esc(nameOf(w.b))}</b><span>${esc(fmtD(w.da))}${w.db !== w.da ? ' và ' + esc(fmtD(w.db)) : ''}</span></div><span class="nhan n-${esc(w.status)}">${esc(ST[w.status] || w.status)}</span></div>
+    h += `<div class="don"><div class="tren">${avt(staffById(w.a))}<div class="giua"><b>${esc(nameOf(w.a))} và ${esc(nameOf(w.b))}</b><span>${esc(fmtD(w.da))}${w.db !== w.da ? ' và ' + esc(fmtD(w.db)) : ''}</span></div><span class="nhan n-${esc(w.status)}">${esc(ST[w.status] || w.status)}</span></div>
 ${w.status === 'cho' ? swapLines(w).map(x => `<div class="dong-phu">${esc(x)}</div>`).join('') : ''}
 ${w.status === 'cho' && khacTeam(w) ? `<div class="dong-phu cam">${esc(khacTeam(w))}</div>` : ''}
 ${w.reason ? `<div class="dong-phu">“${esc(w.reason)}”</div>` : ''}
@@ -485,7 +491,7 @@ ${w.note ? `<div class="dong-phu ${w.status === 'tuchoi' ? 'do' : ''}">${w.statu
 
 /* ======================= Bảng tin ======================= */
 function vTin() {
-  let h = store.isMgr ? `<button class="nut-chinh ca-dong" data-a="viet" style="margin:4px 0 14px">+ Đăng thông báo</button>` : `<p class="ghi" style="margin:4px 2px 12px">Thông báo từ Hương và Admin. Có thắc mắc thì bình luận ngay dưới thông báo.</p>`;
+  let h = store.isMgr ? `<button class="nut-chinh ca-dong" data-a="viet" style="margin:4px 0 16px">${ICON_THEM}Đăng thông báo</button>` : `<p class="ghi" style="margin:4px 0 16px">Thông báo từ Hương và Admin. Có thắc mắc thì bình luận ngay dưới thông báo.</p>`;
   const list = postsSorted();
   if (!list.length) return h + `<p class="trong">Chưa có thông báo nào.</p>`;
   for (const x of list.slice(0, 60)) {
@@ -495,8 +501,8 @@ function vTin() {
     let doc = '';
     if (ow && x.needAck) {
       const ai = audience(x), n = ai.filter(q => readAt(x, q.id)).length, laNguoiNhan = !!store.meId && ai.some(q => q.id === store.meId);
-      if (laNguoiNhan) doc += readAt(x, store.meId) ? `<div class="da-doc">✓ Bạn đã đọc lúc ${esc(hm(readAt(x, store.meId)))}</div>` : `<button class="nut-chinh ca-dong nut-doc" data-ack="${esc(x.id)}">Đã đọc</button>`;
-      if (store.isMgr) doc += `<button class="dong so-doc" data-reads="${esc(x.id)}"><div class="giua"><b>Đã đọc ${n}/${ai.length}</b><span>${n < ai.length ? 'Bấm để xem ai chưa đọc' : 'Mọi người đã đọc'}</span></div><span class="mui">›</span></button>`;
+      if (laNguoiNhan) doc += readAt(x, store.meId) ? `<div class="da-doc">${ICON_DUNG}Bạn đã đọc lúc ${esc(hm(readAt(x, store.meId)))}</div>` : `<button class="nut-chinh ca-dong nut-doc" data-ack="${esc(x.id)}">Đã đọc</button>`;
+      if (store.isMgr) doc += `<button class="dong so-doc" data-reads="${esc(x.id)}"><div class="giua"><b>Đã đọc ${n}/${ai.length}</b><span>${n < ai.length ? 'Bấm để xem ai chưa đọc' : 'Mọi người đã đọc'}</span></div>${MUI}</button>`;
     }
     h += `<div class="don bai ${x.pinned ? 'ghim' : ''} ${ow ? 'bai-owner' : ''}">${x.pinned ? `<div class="ghim-nhan">${ICON_PIN}Đã ghim</div>` : ''}<div class="tren">${ow ? avtOwner : avt(p)}<div class="giua"><b class="${ow ? 'ten-owner' : ''}">${esc(ow ? 'Hương' : p ? p.name : 'Admin')}${nhan}</b><span>${esc(gui)}${esc(ago(x.createdAt))}</span></div></div>
 <div class="bai-chu">${richText(x.text)}</div>${doc}
@@ -509,7 +515,7 @@ function vTin() {
 function sheetReads(id) {
   const x = D().posts.find(o => o.id === id); if (!x) return;
   const ai = audience(x), chua = ai.filter(p => !readAt(x, p.id)), roi = ai.filter(p => readAt(x, p.id)).sort((a, b) => readAt(x, a.id).localeCompare(readAt(x, b.id)));
-  let h = `<p class="ghi" style="margin:-6px 0 12px">${esc(clip(x.text, 120))}</p>`;
+  let h = `<p class="ghi" style="margin:-8px 0 16px">${esc(clip(x.text, 120))}</p>`;
   if (chua.length) {
     h += `<div class="dau-nhom" style="margin-top:0"><h2>Chưa đọc (${chua.length})</h2></div>`;
     for (const t of teams()) { const ps = chua.filter(p => p.teamId === t.id); if (ps.length) h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b></div><div class="ds">${ps.map(p => `<div class="dong">${avt(p)}<div class="giua"><b>${esc(p.name)}</b></div></div>`).join('')}</div>`; }
@@ -521,17 +527,17 @@ function sheetReads(id) {
 /* ======================= Nhân sự ======================= */
 function vNhanSu() {
   const yr = String(new Date().getFullYear());
-  let h = `<div class="hang-nut" style="margin:4px 0 12px"><button class="nut-chinh" data-a="addstaff">+ Thêm nhân viên</button><button class="nut-phu" data-a="cfg">Cài đặt</button><button class="nut-phu" data-a="logs">Lịch sử sửa lịch</button></div>`;
+  let h = `<div class="hang-nut" style="margin:4px 0 16px"><button class="nut-chinh" data-a="addstaff">${ICON_THEM}Thêm nhân viên</button><button class="nut-phu" data-a="cfg">Cài đặt</button><button class="nut-phu" data-a="logs">Lịch sử sửa lịch</button></div>`;
   h += teamChips();
   for (const t of [...teams(), { id: '__none', name: 'Chưa chọn team', color: '#888' }]) {
     if (UI.team && t.id !== UI.team) continue;
     const ppl = D().staff.filter(p => t.id === '__none' ? !teamOf(p.teamId) : p.teamId === t.id).sort((a, b) => (a.active === false) - (b.active === false) || !!a.ctv - !!b.ctv || (a.order || 0) - (b.order || 0));
     if (!ppl.length && t.id === '__none') continue;
     h += `<div class="team-dau"><i style="background:${esc(t.color || '#888')}"></i><b>${esc(t.name)}</b>${t.id !== '__none' ? `<span class="dem">cần ${esc(t.minStaff ?? 0)}/ngày</span><button class="nut-phu nho" data-tedit="${esc(t.id)}">Sửa</button>` : ''}</div>`;
-    if (!ppl.length) { h += `<p class="trong" style="padding:0 2px 6px">Chưa có ai.</p>`; continue; }
+    if (!ppl.length) { h += `<p class="trong" style="padding:0 0 8px">Chưa có ai.</p>`; continue; }
     h += `<div class="ds">${ppl.map(p => `<button class="dong ${p.active === false ? 'tat' : ''}" data-edit="${esc(p.id)}">${avt(p)}<div class="giua"><b>${esc(p.name)}${p.active === false ? ' (đã nghỉ)' : ''}</b><span>${esc(p.position || '')}${p.email && !p.ctv ? ' · ' + esc(p.email) : ''}</span></div><div class="phai">${p.isManager ? '<span class="nhan n-ql">Admin</span>' : ''}${p.ctv ? '<span class="nhan xam">Cộng tác viên</span>' : `<span class="mo nho">phép ${remain(p.id, yr)}/${quota(p)}</span>`}</div></button>`).join('')}</div>`;
   }
-  h += `<div class="hang-nut"><button class="nut-phu" data-a="addteam">+ Thêm team</button></div>`;
+  h += `<div class="hang-nut"><button class="nut-phu" data-a="addteam">${ICON_THEM}Thêm team</button></div>`;
   return h;
 }
 
@@ -544,7 +550,7 @@ function vThongBao() {
   const moc = new Date(Date.now() - 7 * 864e5).toISOString();
   const hien = list.filter(n => !readIds.has(n.id) || (n.createdAt || '') >= moc), an = list.length - hien.length;
   if (!hien.length) return h + `<p class="trong">${list.length ? 'Không có thông báo mới.' : 'Chưa có thông báo nào.'}</p>`;
-  h += `<div class="ds">${hien.slice(0, 80).map(n => `<a class="dong ${readIds.has(n.id) ? '' : 'chua-doc'}" href="#${esc(n.view || 'toi')}"><div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${esc(ago(n.createdAt))}</span></div><span class="mui">›</span></a>`).join('')}</div>`;
+  h += `<div class="ds">${hien.slice(0, 80).map(n => `<a class="dong ${readIds.has(n.id) ? '' : 'chua-doc'}" href="#${esc(n.view || 'toi')}"><div class="giua"><b style="white-space:normal">${esc(n.text)}</b><span>${esc(ago(n.createdAt))}</span></div>${MUI}</a>`).join('')}</div>`;
   if (an) h += `<p class="trong">Thông báo đã xem quá 7 ngày được tự ẩn đi.</p>`;
   return h;
 }
@@ -614,7 +620,7 @@ function sheetCell(sid, ds) {
 ${lv ? `<p class="bao do">Người này đã được duyệt nghỉ ngày này (${esc(lv.type)}).</p>` : ''}
 <div class="mau-gio">${pre.map(s => `<button type="button" class="chip t-${tone(s)}" data-pre="${esc(s)}">${esc(shiftLong(s))}</button>`).join('')}</div>
 <div id="khoang">${(ps.length ? ps : [{ a: '', b: '' }]).map(khoangRow).join('')}</div>
-<button type="button" class="nut-phu" data-a="addRange" ${ps.length >= 3 ? 'hidden' : ''}>+ Thêm khoảng giờ (ca gãy)</button>
+<button type="button" class="nut-phu" data-a="addRange" ${ps.length >= 3 ? 'hidden' : ''}>${ICON_THEM}Thêm khoảng giờ (ca gãy)</button>
 ${(p => teams().length > 1 && p ? `<label class="truong">Làm ở team<select id="cellTeam">${teams().map(t => `<option value="${esc(t.id)}" ${t.id === (coverOf(cur) || p.teamId) ? 'selected' : ''}>${esc(t.name)}${t.id === p.teamId ? ' (team mình)' : ' – làm thay'}</option>`).join('')}</select></label>` : '')(staffById(sid))}
 <label class="chk"><input type="checkbox" id="cellWeek"> Áp dụng cho mọi ${WDL[wdS(ds)].toLowerCase()} trong tháng</label>
 <button class="nut-chinh ca-dong" type="submit">Lưu ca</button>
@@ -695,7 +701,7 @@ ${store.isMgr ? '<label class="chk"><input type="checkbox" id="pPin"> Ghim lên 
 function sheetLogs() {
   const list = [...D().logs].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100);
   const one = c => { const ds = `${c.ym || ''}-${pad(c.d)}`; return `<li><b>${esc(nameOf(c.s))}</b> · ${WD[wdS(ds)]} ${esc(fmtDs(ds))}: <s>${esc(codeLbl(c.f))}</s> → <b>${esc(codeLbl(c.t))}</b></li>`; };
-  openSheet('Lịch sử sửa lịch', list.length ? `<p class="ghi" style="margin:-6px 0 10px">Ai sửa lịch, sửa gì, lúc nào. Chỉ Admin xem được.</p><div class="ls-ds">${list.map(g => `<div class="ls"><div class="ls-dau"><b>${esc(g.byName || 'Admin')}</b><span>${esc(WHY[g.why] || 'Sửa ca')} · ${esc(ago(g.at))}</span></div><ul>${(g.changes || []).slice(0, 6).map(c => one({ ...c, ym: g.ym })).join('')}</ul>${(g.n || 0) > 6 ? `<p class="ghi">và ${g.n - 6} ô khác trong ${esc(ymLabel(g.ym).toLowerCase())}</p>` : ''}</div>`).join('')}</div>` : `<p class="trong">Chưa có thay đổi nào được ghi lại.</p>`);
+  openSheet('Lịch sử sửa lịch', list.length ? `<p class="ghi" style="margin:-8px 0 8px">Ai sửa lịch, sửa gì, lúc nào. Chỉ Admin xem được.</p><div class="ls-ds">${list.map(g => `<div class="ls"><div class="ls-dau"><b>${esc(g.byName || 'Admin')}</b><span>${esc(WHY[g.why] || 'Sửa ca')} · ${esc(ago(g.at))}</span></div><ul>${(g.changes || []).slice(0, 6).map(c => one({ ...c, ym: g.ym })).join('')}</ul>${(g.n || 0) > 6 ? `<p class="ghi">và ${g.n - 6} ô khác trong ${esc(ymLabel(g.ym).toLowerCase())}</p>` : ''}</div>`).join('')}</div>` : `<p class="trong">Chưa có thay đổi nào được ghi lại.</p>`);
 }
 function sheetAccount() {
   const me = staffById(store.meId);
@@ -705,10 +711,10 @@ function sheetAccount() {
   }
   let b = `<div class="ds"><div class="dong">${avt(me)}<div class="giua"><b>${esc(me ? me.name : store.auth.email || 'Admin')}</b><span>Admin${me && teamOf(me.teamId) ? ' · ' + esc(teamOf(me.teamId).name) : ''}</span></div></div></div>`;
   if (store.mode === 'demo') {
-    b += `<p class="bao" style="margin-top:12px"><b>Đang dùng thử:</b> dữ liệu chỉ lưu trên máy này.</p><div class="hang-nut"><button class="nut-phu" data-a="logoutAcc">Đổi tài khoản</button></div>
+    b += `<p class="bao" style="margin-top:16px"><b>Đang dùng thử:</b> dữ liệu chỉ lưu trên máy này.</p><div class="hang-nut"><button class="nut-phu" data-a="logoutAcc">Đổi tài khoản</button></div>
 ${store.isMgr ? '<div class="hang-nut"><button class="nut-phu nho do" data-a="resetDemo">Xoá dữ liệu dùng thử</button></div>' : ''}`;
   } else b += `<div class="hang-nut"><button class="nut-phu do" data-a="signout">Đăng xuất</button></div>`;
-  b += `<p class="ghi" style="margin-top:14px"><b>Cài app lên màn hình chính:</b> iPhone mở bằng Safari, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính". Android mở bằng Chrome, bấm dấu ⋮ rồi chọn "Thêm vào màn hình chính".</p>`;
+  b += `<p class="ghi" style="margin-top:16px"><b>Cài app lên màn hình chính:</b> iPhone mở bằng Safari, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính". Android mở bằng Chrome, bấm dấu ⋮ rồi chọn "Thêm vào màn hình chính".</p>`;
   openSheet('Tài khoản', b);
 }
 
@@ -717,9 +723,9 @@ const cmtsOf = (col, id) => D().comments.filter(c => c.target === `${col}/${id}`
 const cmtBtn = (col, id) => { const n = cmtsOf(col, id).length; return `<button class="nut-phu nho" data-cmt="${col}|${esc(id)}"><svg class="ve sf" viewBox="0 0 56 56" aria-hidden="true" style="width:18px;height:18px"><path d="M19.504 43.53a8.5 8.5 0 0 1 4.611-.288a28 28 0 0 0 3.885.273c12.462 0 22.281-8.24 22.281-17.977S40.461 7.562 28 7.562c-12.463 0-22.281 8.24-22.281 17.976c0 5.027 2.605 9.786 7.173 13.19a39 39 0 0 0 1.007.703c-.02-.013.055.037-.047-.024l.19.113l.178.131c1.822 1.342 2.692 3.139 2.814 5.098c.978-.543 1.917-1.03 2.47-1.22M2.17 25.56C2.17 13.59 13.733 3.885 28 3.885c14.265 0 25.83 9.704 25.83 21.673c0 11.971-11.565 21.676-25.83 21.676c-1.549 0-3.063-.115-4.537-.333l-.009-.002c-3.489-.832-4.966 3.048-12.917 5.06c-1.633.414-1.83.002-.579-1.325c2.264-2.396 4.446-6.302 2.178-7.972c-.07-.04-.944-.644-1.277-.888c-5.33-3.97-8.689-9.767-8.689-16.216"/></svg>${n ? `Bình luận (${n})` : 'Bình luận'}</button>`; };
 function sheetReject(col, id) {
   const x = D()[col].find(o => o.id === id); if (!x) return;
-  const what = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : `yêu cầu đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)}`;
+  const what = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : `yêu cầu đổi ca ${nameOf(x.a)} và ${nameOf(x.b)}`;
   openSheet('Từ chối', `<form id="rjForm" class="form" data-col="${col}" data-id="${esc(id)}">
-<p class="ghi" style="font-size:15px">Từ chối ${esc(what)}. Người gửi sẽ nhận thông báo kèm lý do.</p>
+<p class="ghi" style="font-size:var(--c-than)">Từ chối ${esc(what)}. Người gửi sẽ nhận thông báo kèm lý do.</p>
 <label class="truong">Lý do từ chối (bắt buộc)<textarea id="rjWhy" required minlength="3" maxlength="300" placeholder="Ví dụ: Ngày này đã có 2 người Lễ Tân nghỉ, em chọn ngày khác nhé"></textarea></label>
 <button class="nut-chinh ca-dong" type="submit" style="background:var(--gap)">Từ chối</button></form>`);
 }
@@ -733,9 +739,9 @@ function cmtListHtml(col, id) {
 function sheetComments(col, id) {
   const x = D()[col].find(o => o.id === id); if (!x) return;
   cmtOpen = { col, id };
-  const title = col === 'leaves' ? `Đơn nghỉ · ${nameOf(x.staffId)}` : col === 'swaps' ? `Đổi ca · ${nameOf(x.a)} ⇄ ${nameOf(x.b)}` : `Bài của ${postBy(x)}`;
+  const title = col === 'leaves' ? `Đơn nghỉ · ${nameOf(x.staffId)}` : col === 'swaps' ? `Đổi ca · ${nameOf(x.a)} và ${nameOf(x.b)}` : `Bài của ${postBy(x)}`;
   const sub = col === 'leaves' ? `${range(x)} · ${x.type} · ${ST[x.status]}` : col === 'swaps' ? `${fmtDs(x.da)}${x.db !== x.da ? ' và ' + fmtDs(x.db) : ''} · ${ST[x.status]}` : clip(x.text, 120);
-  openSheet(title, `<p class="ghi" style="margin:-6px 0 12px">${esc(sub)}</p><div id="cmList">${cmtListHtml(col, id)}</div>
+  openSheet(title, `<p class="ghi" style="margin:-8px 0 16px">${esc(sub)}</p><div id="cmList">${cmtListHtml(col, id)}</div>
 <form id="cmForm" class="cm-form" data-col="${col}" data-id="${esc(id)}">${nhacBox('cmText', 'rows="1" maxlength="500" placeholder="Viết bình luận… (@ để nhắc tên)" aria-label="Bình luận"')}<button class="nut-chinh" type="submit" aria-label="Gửi"><svg class="ve sf gui" viewBox="0 0 56 56" aria-hidden="true"><path d="M27.988 50.137c1.22 0 2.11-.844 2.11-2.063V17.207l-.188-4.992l7.008 7.687l5.344 5.25c.375.375.937.563 1.476.563c1.172 0 2.04-.89 2.04-2.04c0-.562-.212-1.054-.657-1.523L29.56 6.566c-.446-.468-.985-.703-1.57-.703c-.563 0-1.102.235-1.548.703L10.88 22.152c-.445.47-.656.961-.656 1.524c0 1.148.867 2.039 2.015 2.039c.563 0 1.125-.188 1.5-.563l5.32-5.25l7.032-7.71l-.188 5.015v30.867c0 1.219.867 2.063 2.086 2.063"/></svg></button></form>`);
   const l = $('#cmList'); l.scrollTop = l.scrollHeight;
 }
@@ -745,7 +751,7 @@ function refreshComments() { if (!cmtOpen || !$('#cmList')) return; $('#cmList')
 function notifyComment(col, id, text) {
   const x = D()[col].find(o => o.id === id); if (!x) return;
   const owners = col === 'leaves' ? [x.staffId] : col === 'swaps' ? [x.a, x.b] : [x.by];
-  const about = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : col === 'swaps' ? `đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)}` : `bài của ${postBy(x)} trên bảng tin`;
+  const about = col === 'leaves' ? `đơn nghỉ ${range(x)} của ${nameOf(x.staffId)}` : col === 'swaps' ? `đổi ca ${nameOf(x.a)} và ${nameOf(x.b)}` : `bài của ${postBy(x)} trên bảng tin`;
   const view = { leaves: 'nghi', swaps: 'doica', posts: 'tin' }[col];
   const men = notifyMentions(text, `ở ${about}`, view);
   const others = cmtsOf(col, id).map(c => c.by).filter(Boolean);
@@ -763,7 +769,7 @@ function textFor(p) {
   return lines.join('\n');
 }
 function shareText(txt) {
-  openSheet('Gửi lịch', `<textarea id="cpyTxt" readonly style="width:100%;min-height:240px;border:0;border-radius:12px;background:var(--the);padding:12px;font-size:15px">${esc(txt)}</textarea><div class="hang-nut">${navigator.share ? '<button class="nut-chinh" data-a="share">Chia sẻ…</button>' : ''}<button class="nut-phu" data-a="copy">Sao chép</button></div>`);
+  openSheet('Gửi lịch', `<textarea id="cpyTxt" readonly style="width:100%;min-height:240px;border:0;border-radius:8px;background:var(--the);padding:16px;font-size:var(--c-than)">${esc(txt)}</textarea><div class="hang-nut">${navigator.share ? '<button class="nut-chinh" data-a="share">Chia sẻ…</button>' : ''}<button class="nut-phu" data-a="copy">Sao chép</button></div>`);
 }
 
 /* ======================= hành động ======================= */
@@ -910,7 +916,7 @@ document.addEventListener('click', async e => {
   if (ds.no) { sheetReject('leaves', ds.no); return; }
   if (ds.back) { const l = L(ds.back); if (l) put('leaves', { ...l, status: 'cho' }); return; }
   if (ds.dellv) { if (await ask(store.isMgr ? 'Xoá đơn này?' : 'Huỷ đơn xin nghỉ này?')) del('leaves', ds.dellv); return; }
-  if (ds.swok) { const w = W(ds.swok); if (!w) return; try { await applySwap(w); } catch (x) { toast('Không đọc được lịch để đổi, thử lại'); return; } put('swaps', { ...w, status: 'duyet', decidedAt: new Date().toISOString() }); const m = `Đổi ca ${nameOf(w.a)} ⇄ ${nameOf(w.b)} (${fmtDs(w.da)}${w.db !== w.da ? ', ' + fmtDs(w.db) : ''}) đã được xác nhận. Lịch đã cập nhật.`; notify(w.a, m, 'toi'); notify(w.b, m, 'toi'); toast('Đã đổi ca trên lịch'); return; }
+  if (ds.swok) { const w = W(ds.swok); if (!w) return; try { await applySwap(w); } catch (x) { toast('Không đọc được lịch để đổi, thử lại'); return; } put('swaps', { ...w, status: 'duyet', decidedAt: new Date().toISOString() }); const m = `Đổi ca ${nameOf(w.a)} và ${nameOf(w.b)} (${fmtDs(w.da)}${w.db !== w.da ? ', ' + fmtDs(w.db) : ''}) đã được xác nhận. Lịch đã cập nhật.`; notify(w.a, m, 'toi'); notify(w.b, m, 'toi'); toast('Đã đổi ca trên lịch'); return; }
   if (ds.swno) { sheetReject('swaps', ds.swno); return; }
   if (ds.cmt) { const [col, id] = ds.cmt.split('|'); sheetComments(col, id); return; }
   if (ds.cmdel) { if (await ask('Xoá bình luận này?')) { del('comments', ds.cmdel); refreshComments(); } return; }
@@ -968,7 +974,7 @@ document.addEventListener('submit', async e => {
     const col = f.dataset.col, x = D()[col].find(o => o.id === f.dataset.id); if (!x) { closeSheet(); return; }
     closeSheet(); put(col, { ...x, status: 'tuchoi', note, decidedAt: new Date().toISOString() });
     if (col === 'leaves') notify(x.staffId, `Đơn nghỉ ${range(x)} của bạn bị từ chối. Lý do: ${note}`, 'nghi');
-    else { const m = `Yêu cầu đổi ca ${nameOf(x.a)} ⇄ ${nameOf(x.b)} (${fmtDs(x.da)}) bị từ chối. Lý do: ${note}`; notify(x.a, m, 'doica'); notify(x.b, m, 'doica'); }
+    else { const m = `Yêu cầu đổi ca ${nameOf(x.a)} và ${nameOf(x.b)} (${fmtDs(x.da)}) bị từ chối. Lý do: ${note}`; notify(x.a, m, 'doica'); notify(x.b, m, 'doica'); }
     toast('Đã từ chối và báo cho người gửi'); return;
   }
   if (id === 'cmForm') {
@@ -1019,7 +1025,7 @@ document.addEventListener('submit', async e => {
     if (a === b) { toast('Chọn hai người khác nhau'); return; } if (!da || !db) return;
     closeSheet();
     put('swaps', { id: uid('w'), a, b, da, db, reason: why, status: 'cho', createdAt: new Date().toISOString(), byEmail: lower(store.auth.email) });
-    const m = `${nameOf(a)} xin đổi ca với ${nameOf(b)} (${fmtDs(da)}${db !== da ? ' ⇄ ' + fmtDs(db) : ''}).`;
+    const m = `${nameOf(a)} xin đổi ca với ${nameOf(b)} (${fmtDs(da)}${db !== da ? ' và ' + fmtDs(db) : ''}).`;
     notify('mgr', m, 'doica'); notify(b, m, 'doica');
     const go = store.isMgr ? 'doica' : 'toi'; if (view() !== go) location.hash = '#' + go; else render(); toast('Đã gửi, chờ Admin xác nhận'); return;
   }
